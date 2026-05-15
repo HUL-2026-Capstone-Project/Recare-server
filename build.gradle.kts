@@ -10,6 +10,7 @@ group = "com.recare"
 version = "0.0.1-SNAPSHOT"
 description = "recare"
 
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
