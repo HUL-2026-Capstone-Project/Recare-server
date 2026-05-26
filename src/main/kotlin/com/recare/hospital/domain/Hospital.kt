@@ -12,8 +12,14 @@ class Hospital(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0,
 
+    @Column(nullable = false, unique = true, length = 20)
+    var institutionCode: String = "",
+
     @Column(nullable = false, length = 150)
     var name: String = "",
+
+    @Column(length = 10)
+    var postalCode: String? = null,
 
     @Column(nullable = false, length = 255)
     var address: String = "",
