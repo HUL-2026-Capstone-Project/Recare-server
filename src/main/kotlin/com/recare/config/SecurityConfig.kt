@@ -3,6 +3,7 @@ package com.recare.config
 import com.recare.auth.jwt.JwtAuthenticationFilter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.security.config.Customizer.withDefaults
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
@@ -22,8 +23,12 @@ class SecurityConfig(
 
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
-        http
+        return http
             .csrf { it.disable() }
+            .cors(withDefaults())
+            .formLogin { it.disable() }
+            .httpBasic { it.disable() }
+            .logout { it.disable() }
             .sessionManagement {
                 it.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             }
@@ -31,7 +36,8 @@ class SecurityConfig(
                 it
                     .requestMatchers(
                         "/api/v1/auth/signup",
-                        "/api/v1/auth/login"
+                        "/api/v1/auth/signin",
+                        "/api/v1/auth/token/refresh"
                     ).permitAll()
                     .anyRequest().authenticated()
             }
@@ -39,7 +45,6 @@ class SecurityConfig(
                 jwtAuthenticationFilter,
                 UsernamePasswordAuthenticationFilter::class.java
             )
-
-        return http.build()
+            .build()
     }
 }
