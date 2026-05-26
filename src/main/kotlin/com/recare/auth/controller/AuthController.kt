@@ -20,7 +20,7 @@ class AuthController(
         return authService.signUp(request)
     }
 
-    @PostMapping("/login")
+    @PostMapping("/signin")
     fun login(
         @Valid @RequestBody request: LoginRequest
     ): AuthResponse {

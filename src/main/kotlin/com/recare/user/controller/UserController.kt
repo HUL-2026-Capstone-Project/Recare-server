@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/v1/users")
 class UserController {
 
-    @GetMapping("/me")
+    @GetMapping("/my")
     fun getMe(
         @AuthenticationPrincipal userDetails: CustomUserDetails
     ): UserResponse {
