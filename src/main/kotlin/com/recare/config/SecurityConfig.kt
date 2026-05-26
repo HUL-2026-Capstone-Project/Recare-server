@@ -31,7 +31,9 @@ class SecurityConfig(
                 it
                     .requestMatchers(
                         "/api/v1/auth/signup",
-                        "/api/v1/auth/login"
+                        "/api/v1/auth/login",
+                        "/api/v1/hospitals",
+                        "/api/v1/hospitals/**"
                     ).permitAll()
                     .anyRequest().authenticated()
             }
