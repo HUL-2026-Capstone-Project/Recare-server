@@ -15,13 +15,20 @@ import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
+import com.recare.auth.domain.VerificationCode
+import com.recare.auth.dto.VerifyCheckRequest
+import com.recare.auth.dto.VerifyCheckResponse
+import com.recare.auth.dto.VerifySendRequest
+import com.recare.auth.repository.VerificationCodeRepository
+import kotlin.random.Random
 
 @Service
 class AuthService(
     private val userRepository: UserRepository,
     private val userSessionRepository: UserSessionRepository,
     private val passwordEncoder: PasswordEncoder,
-    private val jwtTokenProvider: JwtTokenProvider
+    private val jwtTokenProvider: JwtTokenProvider,
+    private val verificationCodeRepository: VerificationCodeRepository
 ) {
 
     @Transactional
@@ -127,5 +134,40 @@ class AuthService(
         )
 
         userSessionRepository.save(session)
+    }
+
+    @Transactional
+    fun sendVerificationCode(request: VerifySendRequest) {
+        val code = Random.nextInt(100000, 999999).toString()
+
+        val verificationCode = VerificationCode(
+            phone = request.phone,
+            code = code,
+            expiresAt = LocalDateTime.now().plusMinutes(5)
+        )
+
+        verificationCodeRepository.save(verificationCode)
+
+        // MVP mock: 실제 SMS 대신 서버 로그 출력
+        println("[인증번호] phone=${request.phone}, code=$code")
+    }
+
+    @Transactional
+    fun checkVerificationCode(request: VerifyCheckRequest): VerifyCheckResponse {
+        val verificationCode = verificationCodeRepository
+            .findTopByPhoneOrderByCreatedAtDesc(request.phone)
+            ?: throw IllegalArgumentException("인증번호를 먼저 발송해주세요.")
+
+        if (verificationCode.expiresAt.isBefore(LocalDateTime.now())) {
+            throw IllegalArgumentException("인증번호가 만료되었습니다.")
+        }
+
+        if (verificationCode.code != request.code) {
+            throw IllegalArgumentException("인증번호가 일치하지 않습니다.")
+        }
+
+        verificationCode.isVerified = true
+
+        return VerifyCheckResponse(verified = true)
     }
 }

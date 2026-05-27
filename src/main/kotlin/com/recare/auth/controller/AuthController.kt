@@ -11,6 +11,9 @@ import com.recare.auth.service.AuthService
 import jakarta.validation.Valid
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.*
+import com.recare.auth.dto.VerifyCheckRequest
+import com.recare.auth.dto.VerifyCheckResponse
+import com.recare.auth.dto.VerifySendRequest
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -55,5 +58,19 @@ class AuthController(
             userId = userDetails.user.id,
             request = request
         )
+    }
+
+    @PostMapping("/verify/send")
+    fun sendVerificationCode(
+        @Valid @RequestBody request: VerifySendRequest
+    ) {
+        authService.sendVerificationCode(request)
+    }
+
+    @PostMapping("/verify/check")
+    fun checkVerificationCode(
+        @Valid @RequestBody request: VerifyCheckRequest
+    ): VerifyCheckResponse {
+        return authService.checkVerificationCode(request)
     }
 }

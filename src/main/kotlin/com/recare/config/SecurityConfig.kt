@@ -37,7 +37,9 @@ class SecurityConfig(
                     .requestMatchers(
                         "/api/v1/auth/signup",
                         "/api/v1/auth/signin",
-                        "/api/v1/auth/token/refresh"
+                        "/api/v1/auth/token/refresh",
+                        "/api/v1/auth/verify/send",
+                        "/api/v1/auth/verify/check"
                     ).permitAll()
                     .anyRequest().authenticated()
             }
