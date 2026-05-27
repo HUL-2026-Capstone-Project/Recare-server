@@ -15,6 +15,14 @@ class JwtAuthenticationFilter(
     private val customUserDetailsService: CustomUserDetailsService
 ) : OncePerRequestFilter() {
 
+    override fun shouldNotFilter(request: HttpServletRequest): Boolean {
+        val path = request.servletPath
+
+        return path == "/api/v1/auth/signup" ||
+                path == "/api/v1/auth/signin" ||
+                path == "/api/v1/auth/token/refresh"
+    }
+
     override fun doFilterInternal(
         request: HttpServletRequest,
         response: HttpServletResponse,

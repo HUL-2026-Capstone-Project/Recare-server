@@ -11,11 +11,25 @@ import javax.crypto.SecretKey
 class JwtTokenProvider {
 
     private val secretKey: SecretKey = Keys.secretKeyFor(SignatureAlgorithm.HS256)
+
     private val accessTokenValidity: Long = 1000L * 60 * 60 * 24
+    private val refreshTokenValidity: Long = 1000L * 60 * 60 * 24 * 14
 
     fun createToken(userId: Long): String {
         val now = Date()
         val expiry = Date(now.time + accessTokenValidity)
+
+        return Jwts.builder()
+            .setSubject(userId.toString())
+            .setIssuedAt(now)
+            .setExpiration(expiry)
+            .signWith(secretKey)
+            .compact()
+    }
+
+    fun createRefreshToken(userId: Long): String {
+        val now = Date()
+        val expiry = Date(now.time + refreshTokenValidity)
 
         return Jwts.builder()
             .setSubject(userId.toString())
