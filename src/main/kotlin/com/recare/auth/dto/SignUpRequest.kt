@@ -13,8 +13,4 @@ data class SignUpRequest(
     val password: String,
 
     val gender: String? = null,
-    val address: String? = null,
-    val workAddress: String? = null,
-    val jobType: String? = null,
-    val workerType: String? = null
 )

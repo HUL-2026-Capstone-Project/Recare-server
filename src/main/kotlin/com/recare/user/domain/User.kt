@@ -29,18 +29,6 @@ class User(
     @Column(nullable = false)
     var passwordHash: String = "",
 
-    @Column(length = 255)
-    var address: String? = null,
-
-    @Column(length = 255)
-    var workAddress: String? = null,
-
-    @Column(length = 100)
-    var jobType: String? = null,
-
-    @Column(length = 50)
-    var workerType: String? = null,
-
     @Column(length = 20)
     var language: String = "KO",
 

@@ -37,15 +37,20 @@ class AuthService(
             throw IllegalArgumentException("이미 가입된 전화번호입니다.")
         }
 
+        val verificationCode = verificationCodeRepository
+            .findTopByPhoneOrderByCreatedAtDesc(request.phone)
+            ?: throw IllegalArgumentException("전화번호 인증이 필요합니다.")
+
+        if (!verificationCode.isVerified) {
+            throw IllegalArgumentException("전화번호 인증이 완료되지 않았습니다.")
+        }
+
         val user = User(
             name = request.name,
             phone = request.phone,
             passwordHash = passwordEncoder.encode(request.password)!!,
             gender = request.gender,
-            address = request.address,
-            workAddress = request.workAddress,
-            jobType = request.jobType,
-            workerType = request.workerType
+            isVerified = true
         )
 
         val savedUser = userRepository.save(user)
