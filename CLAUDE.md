@@ -29,10 +29,32 @@ docker compose up -d     # MySQL 8.4 (호스트 포트 3307)
 |------|------|
 | `application.yml` | 공통. 드라이버/JPA/포트 |
 | `application-local.yml` | 로컬 Docker MySQL (`127.0.0.1:3307`, recare/recare) |
+| `application-dev.yml` | 공용 개발 DB (OCI VM). SSH 터널 경유 `127.0.0.1:3308` |
 | `application-prod.yml` | 운영. `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` 환경변수 주입, `ddl-auto: validate` |
 
-- 기본 프로파일은 `local`. 운영은 `SPRING_PROFILES_ACTIVE=prod`
+- 기본 프로파일은 `local`. 공용 DB는 `SPRING_PROFILES_ACTIVE=dev`, 운영은 `prod`
 - **설정 파일에 비밀번호를 커밋하지 않습니다**
+
+## 공용 개발 DB (OCI VM)
+Aiven 서비스가 삭제되어(호스트 자체가 DNS에서 사라짐) VM 으로 이전했습니다.
+
+- 호스트: `158.179.163.113` (OCI, ap-chuncheon-1) · 컨테이너 `recare-mysql` · MySQL 8.4
+- 경로: `~/recare/` (compose 프로젝트명 **`recare`**) · 접속정보는 VM `~/recare/.env` 에만 있음
+- **DB 포트는 외부에 공개하지 않습니다.** `127.0.0.1:3307` 로만 바인딩돼 있고 접속은 SSH 터널로 합니다
+
+```
+# 1) 터널 (별도 터미널에서 유지)
+ssh -i "<키경로>" -L 3308:127.0.0.1:3307 -N ubuntu@158.179.163.113
+
+# 2) 실행
+export DB_PASSWORD=$(ssh -i "<키경로>" ubuntu@158.179.163.113 'grep ^MYSQL_PASSWORD ~/recare/.env | cut -d= -f2')
+SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun
+```
+
+이 VM 에는 다른 팀 서비스(api.hwangs.site)가 함께 떠 있습니다. 반드시 지킬 것:
+- `sudo docker compose -p recare ...` — **프로젝트명을 항상 명시**
+- **`--remove-orphans` 금지** — 다른 스택의 nginx 가 내려가 api.hwangs.site 가 죽습니다
+- 자동 백업이 아직 없습니다
 
 ## 인증 설계
 - **전화번호 기반** 회원가입 / 로그인 (phone이 unique key)
@@ -87,6 +109,7 @@ docker compose up -d     # MySQL 8.4 (호스트 포트 3307)
 - **6,342건**, `src/main/resources/data/hospitals.csv` 원본 보관
 - 적재는 수동(`LOAD DATA LOCAL INFILE`) — 로더 코드 없음
 - `latitude`, `longitude`는 전부 null — 지오코딩 전까지 위치 검색은 항상 0건
+- 로컬 Docker DB 와 공용 개발 DB 양쪽에 동일하게 6,342건 적재돼 있음
 
 ## 알려진 이슈 (별도 브랜치에서 처리 예정)
 - 모든 에러가 403 빈 응답으로 나감 — `/error` permitAll 누락 + 전역 예외 핸들러 부재
@@ -104,6 +127,8 @@ docker compose up -d     # MySQL 8.4 (호스트 포트 3307)
 - [x] 병원 데이터 적재 + 검색/상세 API
 - [x] Swagger UI
 - [x] 설정 프로파일 분리
+- [x] 공용 개발 DB 구축 (OCI VM, Aiven 대체)
+- [ ] 공용 개발 DB 자동 백업
 - [ ] 병원 좌표 지오코딩 (Kakao API)
 - [ ] 케이스(사고) 관련 API
 - [ ] 위 "알려진 이슈" 정리

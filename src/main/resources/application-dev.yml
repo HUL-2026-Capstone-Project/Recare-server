@@ -1,0 +1,17 @@
+# 공용 개발 DB (OCI VM) — SSH 터널을 통해 접속합니다.
+#
+# 1) 터널을 띄운다 (별도 터미널에서 유지)
+#    ssh -i "$HOME/Desktop/Hwang/ssh keys/ssh-key-2026-07-07.key" \
+#        -L 3308:127.0.0.1:3307 -N ubuntu@158.179.163.113
+#
+# 2) 비밀번호를 환경변수로 넘기고 실행
+#    export DB_PASSWORD=$(ssh -i "<키경로>" ubuntu@158.179.163.113 \
+#        'grep ^MYSQL_PASSWORD ~/recare/.env | cut -d= -f2')
+#    SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun
+#
+# DB 포트는 외부에 공개돼 있지 않습니다. 터널 없이는 접속되지 않습니다.
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3308/recare?serverTimezone=Asia/Seoul&rewriteBatchedStatements=true
+    username: ${DB_USERNAME:recare}
+    password: ${DB_PASSWORD}
