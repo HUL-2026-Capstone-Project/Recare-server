@@ -43,13 +43,16 @@ Aiven 서비스가 삭제되어(호스트 자체가 DNS에서 사라짐) VM 으�
 - **DB 포트는 외부에 공개하지 않습니다.** `127.0.0.1:3307` 로만 바인딩돼 있고 접속은 SSH 터널로 합니다
 
 ```
-# 1) 터널 (별도 터미널에서 유지)
-ssh -i "<키경로>" -L 3308:127.0.0.1:3307 -N ubuntu@158.179.163.113
-
-# 2) 실행
-export DB_PASSWORD=$(ssh -i "<키경로>" ubuntu@158.179.163.113 'grep ^MYSQL_PASSWORD ~/recare/.env | cut -d= -f2')
-SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun
+./scripts/dev.sh          # 터널 연결 + dev 프로파일로 앱 실행 (이거 하나면 됨)
+./scripts/dev.sh up       # 터널만 연결
+./scripts/dev.sh down     # 터널 끊기
+./scripts/dev.sh status   # 상태 확인
+./scripts/dev.sh db       # mysql 클라이언트로 바로 접속
 ```
+
+터널은 한 번 뜨면 계속 유지되고, 이미 떠 있으면 재사용합니다(멱등).
+SSH keepalive(30초)가 걸려 있어 유휴 상태로 끊기지 않습니다.
+키 경로나 포트가 다르면 `RECARE_SSH_KEY` / `RECARE_VM_HOST` / `RECARE_DB_PORT` 로 덮어쓰세요.
 
 이 VM 에는 다른 팀 서비스(api.hwangs.site)가 함께 떠 있습니다. 반드시 지킬 것:
 - `sudo docker compose -p recare ...` — **프로젝트명을 항상 명시**
