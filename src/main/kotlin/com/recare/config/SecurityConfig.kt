@@ -39,7 +39,13 @@ class SecurityConfig(
                         "/api/v1/auth/signin",
                         "/api/v1/auth/token/refresh",
                         "/api/v1/auth/verify/send",
-                        "/api/v1/auth/verify/check"
+                        "/api/v1/auth/verify/check",
+                        "/api/v1/hospitals",
+                        "/api/v1/hospitals/**",
+                        "/swagger-ui.html",
+                        "/swagger-ui/**",
+                        "/v3/api-docs",
+                        "/v3/api-docs/**"
                     ).permitAll()
                     .anyRequest().authenticated()
             }
