@@ -31,16 +31,14 @@ class JwtAuthenticationFilter(
         val token = resolveToken(request)
 
         if (token != null && jwtTokenProvider.validateToken(token)) {
-            val userId = jwtTokenProvider.getUserId(token)
-            val userDetails = customUserDetailsService.loadUserByUsername(userId.toString())
-
-            val authentication = UsernamePasswordAuthenticationToken(
-                userDetails,
-                null,
-                userDetails.authorities
-            )
-
-            SecurityContextHolder.getContext().authentication = authentication
+            // 토큰은 유효하지만 사용자가 삭제된 경우가 있다.
+            // 여기서 예외가 새어나가면 500 이 되므로, 인증하지 않고 넘겨 401 로 처리되게 한다.
+            runCatching { customUserDetailsService.loadUserByUsername(jwtTokenProvider.getUserId(token).toString()) }
+                .onSuccess { userDetails ->
+                    SecurityContextHolder.getContext().authentication =
+                        UsernamePasswordAuthenticationToken(userDetails, null, userDetails.authorities)
+                }
+                .onFailure { logger.debug("토큰의 사용자를 찾을 수 없어 인증을 건너뜁니다.") }
         }
 
         filterChain.doFilter(request, response)
