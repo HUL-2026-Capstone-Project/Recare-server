@@ -28,6 +28,17 @@ class CorsConfig(
 
     @Bean
     fun corsConfigurationSource(): CorsConfigurationSource {
+        val source = UrlBasedCorsConfigurationSource()
+
+        // 허용 출처가 비어 있으면 매핑 자체를 등록하지 않는다.
+        // 빈 목록을 등록하면 Spring 이 "아무 출처도 허용하지 않음" 으로 해석해
+        // Origin 헤더가 붙은 모든 요청을 403 "Invalid CORS request" 로 거부한다.
+        // 같은 출처에서 열린 Swagger UI 까지 막히므로, 이 경우에는 CORS 검사를 아예 걸지 않는다.
+        if (properties.allowedOrigins.isEmpty()) {
+            log.warn("cors.allowed-origins 가 비어 있습니다. CORS 검사를 적용하지 않습니다.")
+            return source
+        }
+
         val config = CorsConfiguration().apply {
             // 와일드카드(*) 대신 패턴을 쓴다. allowCredentials 와 * 는 함께 쓸 수 없고,
             // Vercel 프리뷰처럼 주소가 바뀌는 환경을 받으려면 패턴이 필요하다.
@@ -41,8 +52,11 @@ class CorsConfig(
             maxAge = 3600
         }
 
-        return UrlBasedCorsConfigurationSource().apply {
-            registerCorsConfiguration("/api/**", config)
-        }
+        source.registerCorsConfiguration("/api/**", config)
+        return source
+    }
+
+    private companion object {
+        private val log = org.slf4j.LoggerFactory.getLogger(CorsConfig::class.java)
     }
 }

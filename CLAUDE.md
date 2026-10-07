@@ -96,7 +96,11 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 
 - 와일드카드 `*` 대신 `allowedOriginPatterns` 를 쓴다. `allowCredentials=true` 와 `*` 는 함께 쓸 수 없고,
   Vercel 프리뷰처럼 주소가 바뀌는 환경을 받으려면 패턴이 필요하다
-- **운영에 `CORS_ALLOWED_ORIGINS` 를 지정하지 않으면 브라우저 호출이 전부 막힌다.** 네이티브 앱은 영향 없음
+- **허용 출처가 비어 있으면 CORS 매핑을 아예 등록하지 않는다.** 빈 목록을 등록하면 Spring 이
+  "아무 출처도 허용 안 함" 으로 해석해 Origin 헤더가 붙은 모든 요청을 403 `Invalid CORS request` 로
+  거부한다. 같은 출처의 Swagger UI 까지 막히므로 이 경우에는 검사를 걸지 않는다
+- 운영 기본값에 서비스 자신의 출처(`https://recare.hwangs.site`)와 로컬 개발 포트가 들어 있다.
+  웹 프론트가 생기면 `CORS_ALLOWED_ORIGINS` 환경변수로 덮어쓴다
 
 ## 인증 설계
 - **아이디(`loginId`) 기반** 회원가입 / 로그인. `loginId` 가 unique key
@@ -186,8 +190,12 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - 출처: 근로복지공단 산재보험 지정의료기관 현황 (2024.12.31 기준)
 - **6,342건**, `src/main/resources/data/hospitals.csv` 원본 보관
 - 적재는 수동(`LOAD DATA LOCAL INFILE`) — 로더 코드 없음
-- `latitude`, `longitude`는 전부 null — 지오코딩 전까지 위치 검색은 항상 0건
 - 로컬 Docker DB 와 공용 개발 DB 양쪽에 동일하게 6,342건 적재돼 있음
+- **좌표 지오코딩 완료: 6,337 / 6,342 (99.9%)**. 카카오 로컬 API 사용 (`scripts/geocode_hospitals.py`)
+  - 성공 경로: 원본 주소 89.9% / 꼬리(층·호) 제거 7.2% / 앞부분만 2.5% / 병원명 검색 0.4%
+  - 괄호 안 법정동은 카카오가 그대로 처리하므로 **제거할 필요가 없다**
+  - 실패 5건은 지번 주소이거나 폐업 추정. `latitude IS NULL` 로 조회된다
+  - 재실행하면 좌표가 없는 건만 이어서 처리한다. 카카오 REST API 키를 `.kakao-key` 에 둔다(커밋 금지)
 
 ## 알려진 이슈 (별도 브랜치에서 처리 예정)
 - JWT secretKey 인메모리 생성 — 재시작 시 토큰 전부 무효
