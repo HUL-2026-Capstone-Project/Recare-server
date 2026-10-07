@@ -104,7 +104,11 @@ main 푸시 → 빌드·테스트 → rsync 로 소스 전송 → docker compose
 - Base path: `/api/v1/`
 - 인증이 필요한 API는 `Authorization: Bearer <token>` 헤더 사용
 - `@AuthenticationPrincipal CustomUserDetails`로 현재 유저 접근
-- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- Swagger UI: `http://localhost:8080/swagger-ui.html` (운영: `https://recare.hwangs.site/swagger-ui.html`)
+  - 로그인 응답의 `accessToken` 을 **Authorize** 버튼에 넣으면 인증 API 를 바로 호출할 수 있다
+    (`Bearer ` 접두사는 붙이지 않는다). 새로고침해도 유지된다
+  - 태그: Auth / User / Diagnosis / Hospital. 공개 엔드포인트는 자물쇠가 표시되지 않는다
+  - `springdoc.paths-to-match: /api/v1/**` 로 내부 경로는 문서에서 제외
 
 ## 구현된 API
 | 메서드 | 경로 | 인증 |
