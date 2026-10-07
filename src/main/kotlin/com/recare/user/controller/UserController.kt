@@ -9,14 +9,18 @@ import com.recare.user.dto.UserUpdateRequest
 import com.recare.user.service.UserService
 import jakarta.validation.Valid
 import org.springframework.security.core.annotation.AuthenticationPrincipal
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.web.bind.annotation.*
 
+@Tag(name = "User", description = "내 정보 · 약관 동의 · FCM 토큰")
 @RestController
 @RequestMapping("/api/v1/users")
 class UserController(
     private val userService: UserService
 ) {
 
+    @Operation(summary = "내 정보 조회")
     @GetMapping("/my")
     fun getMyProfile(
         @AuthenticationPrincipal userDetails: CustomUserDetails
@@ -24,6 +28,7 @@ class UserController(
         return userService.getMyProfile(userDetails.user.id)
     }
 
+    @Operation(summary = "내 정보 수정")
     @PatchMapping("/infochange")
     fun updateProfile(
         @AuthenticationPrincipal userDetails: CustomUserDetails,
@@ -35,6 +40,7 @@ class UserController(
         )
     }
 
+    @Operation(summary = "회원 탈퇴")
     @PatchMapping("/deleteuser")
     fun deleteUser(
         @AuthenticationPrincipal userDetails: CustomUserDetails
@@ -42,6 +48,7 @@ class UserController(
         userService.deleteUser(userDetails.user.id)
     }
 
+    @Operation(summary = "FCM 토큰 등록")
     @PostMapping("/fcm")
     fun registerFcmToken(
         @AuthenticationPrincipal userDetails: CustomUserDetails,
@@ -53,6 +60,7 @@ class UserController(
         )
     }
 
+    @Operation(summary = "FCM 토큰 삭제")
     @DeleteMapping("/deletefcm")
     fun deleteFcmToken(
         @AuthenticationPrincipal userDetails: CustomUserDetails,
@@ -64,6 +72,7 @@ class UserController(
         )
     }
 
+    @Operation(summary = "약관 동의 저장")
     @PostMapping("/terms")
     fun saveTermsAgreement(
         @AuthenticationPrincipal userDetails: CustomUserDetails,
@@ -75,6 +84,7 @@ class UserController(
         )
     }
 
+    @Operation(summary = "약관 동의 내역 조회")
     @GetMapping("/termscheck")
     fun getTermsAgreements(
         @AuthenticationPrincipal userDetails: CustomUserDetails

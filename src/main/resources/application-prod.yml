@@ -1,0 +1,12 @@
+# 운영용 — 접속 정보는 환경변수로 주입합니다. 설정 파일에 비밀번호를 커밋하지 않습니다.
+#   DB_URL / DB_USERNAME / DB_PASSWORD
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false

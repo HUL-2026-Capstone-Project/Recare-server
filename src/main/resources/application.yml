@@ -1,17 +1,35 @@
 spring:
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
   datasource:
-    url: jdbc:mariadb://recare-recare.h.aivencloud.com:24138/defaultdb?sslMode=REQUIRED
-    username: avnadmin
-    password: AVNS_m7tZ_8hKzzvzAgomWG7
-    driver-class-name: org.mariadb.jdbc.Driver
+    driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
+    database-platform: org.hibernate.dialect.MySQLDialect
     hibernate:
       ddl-auto: update
     show-sql: true
     properties:
       hibernate:
         format_sql: true
+        jdbc:
+          batch_size: 500
+        order_inserts: true
 
 server:
   port: 8080
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    # 태그·엔드포인트를 알파벳순이 아니라 보기 좋은 순서로
+    tags-sorter: alpha
+    operations-sorter: method
+    # 새로고침해도 Authorize 에 넣은 토큰을 유지
+    persist-authorization: true
+    display-request-duration: true
+  api-docs:
+    path: /v3/api-docs
+  # 실제 컨트롤러가 있는 경로만 문서화
+  paths-to-match: /api/v1/**

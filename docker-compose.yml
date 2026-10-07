@@ -1,0 +1,26 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: recare-mysql
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: recare
+      MYSQL_DATABASE: recare
+      MYSQL_USER: recare
+      MYSQL_PASSWORD: recare
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --local-infile=1
+    volumes:
+      - recare-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-precare"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  recare-mysql-data:

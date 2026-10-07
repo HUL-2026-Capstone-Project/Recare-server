@@ -1,0 +1,197 @@
+# Recare Server
+
+산재근로자 지원 플랫폼 백엔드 서버
+
+## 기술 스택
+- Kotlin 2.1.21 + Spring Boot 4.0.6 / Java 17
+- MySQL 8.4 / Spring Security + JWT (jjwt 0.11.5)
+- MySQL Connector/J / JPA (Hibernate) / Spring Validation
+- springdoc-openapi 3.0.0 (Swagger UI)
+
+## 브랜치 전략 (git flow)
+- `main` — 배포용. develop에서만 머지
+- `develop` — 통합 브랜치. 기능 브랜치는 여기로 PR
+- `feature/*` — 기능 개발
+
+## 패키지 구조
+`com.recare.{도메인}.{controller|service|repository|domain|dto}`
+- 도메인: `auth`, `user`, `hospital`, `accident`, `diagnosis`, `config`
+- 예: `com.recare.hospital.service.HospitalService`
+
+## 로컬 실행
+```
+docker compose up -d     # MySQL 8.4 (호스트 포트 3307)
+./gradlew bootRun        # 기본 프로파일 local
+```
+
+## 설정 (프로파일 분리)
+| 파일 | 용도 |
+|------|------|
+| `application.yml` | 공통. 드라이버/JPA/포트 |
+| `application-local.yml` | 로컬 Docker MySQL (`127.0.0.1:3307`, recare/recare) |
+| `application-dev.yml` | 공용 개발 DB (OCI VM). SSH 터널 경유 `127.0.0.1:3308` |
+| `application-prod.yml` | 운영. `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` 환경변수 주입, `ddl-auto: validate` |
+
+- 기본 프로파일은 `local`. 공용 DB는 `SPRING_PROFILES_ACTIVE=dev`, 운영은 `prod`
+- **설정 파일에 비밀번호를 커밋하지 않습니다**
+
+## 공용 개발 DB (OCI VM)
+Aiven 서비스가 삭제되어(호스트 자체가 DNS에서 사라짐) VM 으로 이전했습니다.
+
+- 호스트: `158.179.163.113` (OCI, ap-chuncheon-1) · 컨테이너 `recare-mysql` · MySQL 8.4
+- 경로: `~/recare/` (compose 프로젝트명 **`recare`**) · 접속정보는 VM `~/recare/.env` 에만 있음
+- **DB 포트는 외부에 공개하지 않습니다.** `127.0.0.1:3307` 로만 바인딩돼 있고 접속은 SSH 터널로 합니다
+
+```
+./scripts/dev.sh          # 터널 연결 + dev 프로파일로 앱 실행 (이거 하나면 됨)
+./scripts/dev.sh up       # 터널만 연결
+./scripts/dev.sh down     # 터널 끊기
+./scripts/dev.sh status   # 상태 확인
+./scripts/dev.sh db       # mysql 클라이언트로 바로 접속
+```
+
+터널은 한 번 뜨면 계속 유지되고, 이미 떠 있으면 재사용합니다(멱등).
+SSH keepalive(30초)가 걸려 있어 유휴 상태로 끊기지 않습니다.
+키 경로나 포트가 다르면 `RECARE_SSH_KEY` / `RECARE_VM_HOST` / `RECARE_DB_PORT` 로 덮어쓰세요.
+
+이 VM 에는 다른 팀 서비스(api.hwangs.site)가 함께 떠 있습니다. 반드시 지킬 것:
+- `sudo docker compose -p recare ...` — **프로젝트명을 항상 명시**
+- **`--remove-orphans` 금지** — 다른 스택의 nginx 가 내려가 api.hwangs.site 가 죽습니다
+- 자동 백업이 아직 없습니다
+
+## 배포 (CI/CD)
+
+`main` 에 푸시되면 GitHub Actions 가 VM 으로 자동 배포한다. (`.github/workflows/deploy.yml`)
+
+```
+main 푸시 → 빌드·테스트 → rsync 로 소스 전송 → docker compose 빌드·기동
+         → 헬스체크 → nginx reload → 외부 응답 확인
+```
+
+| 파일 | 용도 |
+|------|------|
+| `deploy/Dockerfile` | 멀티스테이지. 래퍼(`./gradlew`)로 빌드해 로컬·CI 와 버전을 맞춤 |
+| `deploy/docker-compose.yml` | compose 프로젝트 **`recare-be`**. 포트 비공개, `web` + `recare_default` 네트워크 |
+| `deploy/nginx-recare.conf` | `~/sott/nyyb-server/nginx/conf.d/recare.conf` 로 복사해서 사용 |
+
+- 서비스 주소: **https://recare.hwangs.site**
+- DB 는 같은 VM 의 `recare-mysql` 컨테이너에 `recare_default` 네트워크로 접근한다 (터널 불필요)
+
+필요한 GitHub Secrets: `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_USER`, `DB_USERNAME`, `DB_PASSWORD`
+
+이 VM 에는 다른 팀 서비스(api.hwangs.site)가 함께 떠 있다. 반드시 지킬 것:
+- compose 프로젝트명을 항상 명시 (`-p recare` DB / `-p recare-be` 앱)
+- **`--remove-orphans` 금지** — 다른 스택의 nginx 가 내려가 api.hwangs.site 가 죽는다
+
+## 인증 설계
+- **아이디(`loginId`) 기반** 회원가입 / 로그인. `loginId` 가 unique key
+- **`phone` 은 unique 가 아니다** — 한 휴대폰으로 여러 계정을 만들 수 있고 아이디 찾기에서 함께 조회된다
+- 주민등록번호는 저장하지 않는다. 앞 6자리 + 뒷자리 첫 자리로 `birthDate` 와 `gender` 만 도출한다
+- 비밀번호 규칙: 8자 이상, 영문·숫자·특수문자 각 1자 이상 (`PasswordPolicy`)
+- JWT Stateless, AccessToken + RefreshToken (`UserSession` 엔티티)
+  - 토큰은 `typ` 클레임으로 용도를 구분한다 (ACCESS / REFRESH / PASSWORD_RESET).
+    용도가 다른 토큰으로는 API 를 호출할 수 없다
+- 본인인증 코드는 대상(`target`) + 종류(PHONE/EMAIL) + 목적(SIGNUP/FIND_ID/RESET_PASSWORD)으로 구분
+  - SMS·메일 발송은 MVP mock. 서버 로그에 `[인증번호] type=.. purpose=.. target=.. code=..` 로 출력된다
+- 공개 엔드포인트: `auth/signup`, `auth/signin`, `auth/check-id`, `auth/token/refresh`,
+  `auth/verify/**`, `auth/email/verify/**`, `auth/find-id/**`, `auth/password/reset**`,
+  `GET /api/v1/hospitals/**`, Swagger
+- 나머지 전체 인증 필요
+- 간편로그인(Face ID / 지문인식)은 기기에 저장된 refreshToken 을 생체인증으로 잠금해제하는 방식이라
+  서버 추가 구현이 없다
+
+## API 규칙
+- Base path: `/api/v1/`
+- 인증이 필요한 API는 `Authorization: Bearer <token>` 헤더 사용
+- `@AuthenticationPrincipal CustomUserDetails`로 현재 유저 접근
+- Swagger UI: `http://localhost:8080/swagger-ui.html` (운영: `https://recare.hwangs.site/swagger-ui.html`)
+  - 로그인 응답의 `accessToken` 을 **Authorize** 버튼에 넣으면 인증 API 를 바로 호출할 수 있다
+    (`Bearer ` 접두사는 붙이지 않는다). 새로고침해도 유지된다
+  - 태그: Auth / User / Diagnosis / Hospital. 공개 엔드포인트는 자물쇠가 표시되지 않는다
+  - `springdoc.paths-to-match: /api/v1/**` 로 내부 경로는 문서에서 제외
+
+## 구현된 API
+| 메서드 | 경로 | 인증 |
+|--------|------|------|
+| GET | `/api/v1/auth/check-id?loginId=` | 불필요 |
+| POST | `/api/v1/auth/signup` | 불필요 |
+| POST | `/api/v1/auth/signin` | 불필요 |
+| POST | `/api/v1/auth/token/refresh` | 불필요 |
+| POST | `/api/v1/auth/verify/send` | 불필요 |
+| POST | `/api/v1/auth/verify/check` | 불필요 |
+| POST | `/api/v1/auth/email/verify/send` | 불필요 |
+| POST | `/api/v1/auth/email/verify/check` | 불필요 |
+| POST | `/api/v1/auth/find-id/phone` | 불필요 |
+| POST | `/api/v1/auth/find-id/email` | 불필요 |
+| POST | `/api/v1/auth/password/reset/verify/phone` | 불필요 |
+| POST | `/api/v1/auth/password/reset/verify/email` | 불필요 |
+| POST | `/api/v1/auth/password/reset` | 불필요 |
+| POST | `/api/v1/auth/logout` | 필요 |
+| PUT | `/api/v1/auth/password` | 필요 |
+| GET | `/api/v1/users/my` | 필요 |
+| PATCH | `/api/v1/users/infochange` | 필요 |
+| PATCH | `/api/v1/users/deleteuser` | 필요 |
+| POST | `/api/v1/users/fcm` | 필요 |
+| DELETE | `/api/v1/users/deletefcm` | 필요 |
+| POST | `/api/v1/users/terms` | 필요 |
+| GET | `/api/v1/users/termscheck` | 필요 |
+| POST | `/api/v1/diagnosis/sessions` | 필요 |
+| GET | `/api/v1/diagnosis/sessions/{id}` | 필요 |
+| GET | `/api/v1/diagnosis/sessions/{id}/answers` | 필요 |
+| POST | `/api/v1/diagnosis/sessions/{id}/answers` | 필요 |
+| PATCH | `/api/v1/diagnosis/sessions/{id}/complete` | 필요 |
+| GET | `/api/v1/diagnosis/sessions/{id}/result` | 필요 |
+| GET | `/api/v1/hospitals` | 불필요 |
+| GET | `/api/v1/hospitals/{id}` | 불필요 |
+
+### 회원가입 흐름
+1. `GET /auth/check-id?loginId=` 로 아이디 중복 확인
+2. `POST /auth/verify/send` (purpose=SIGNUP) → `POST /auth/verify/check` 로 휴대폰 인증
+3. `POST /auth/signup` — `name, loginId, password, residentFront(6자리), residentGenderDigit(1자리), carrier, phone, address, email?`
+
+### 아이디 찾기 / 비밀번호 재설정
+- 아이디 찾기: `verify/send`(purpose=FIND_ID) → `find-id/phone` 또는 `email/verify/send` → `find-id/email`
+  - 응답은 **마스킹된 아이디 목록**. 전체 아이디는 내려주지 않는다
+- 비밀번호 재설정: `verify/send`(purpose=RESET_PASSWORD) → `password/reset/verify/{phone|email}` 로
+  `resetToken`(10분) 발급 → `password/reset` 으로 새 비밀번호 설정
+  - 비밀번호 변경·재설정 시 기존 세션을 전부 만료시킨다
+
+### GET /api/v1/hospitals 파라미터
+| 파라미터 | 설명 | 기본값 |
+|----------|------|--------|
+| `keyword` | 병원명/주소 검색 | — |
+| `isDesignated` | 산재 지정 여부 | — |
+| `specialty` | 진료과목 | — |
+| `lat`, `lng` | 현재 위치 (있으면 거리순 정렬) | — |
+| `radiusKm` | 검색 반경 (km) | 5.0 |
+| `page`, `size` | 페이지네이션 | 0, 20 |
+
+## 병원 데이터
+- 출처: 근로복지공단 산재보험 지정의료기관 현황 (2024.12.31 기준)
+- **6,342건**, `src/main/resources/data/hospitals.csv` 원본 보관
+- 적재는 수동(`LOAD DATA LOCAL INFILE`) — 로더 코드 없음
+- `latitude`, `longitude`는 전부 null — 지오코딩 전까지 위치 검색은 항상 0건
+- 로컬 Docker DB 와 공용 개발 DB 양쪽에 동일하게 6,342건 적재돼 있음
+
+## 알려진 이슈 (별도 브랜치에서 처리 예정)
+- JWT secretKey 인메모리 생성 — 재시작 시 토큰 전부 무효
+- `.cors(withDefaults())`만 있고 `CorsConfigurationSource` bean 부재 — CORS 실질 미설정
+- 병원 검색 `LIKE` 와일드카드(`%`, `_`) 미이스케이프
+- 페이지 `size` 상한 없음
+- `updatedAt` 자동 갱신 없음 (`@PreUpdate`/auditing 부재)
+
+## 진행 현황
+- [x] 프로젝트 세팅 / JWT 인증 / 회원가입·로그인
+- [x] 토큰 재발급 · 본인인증 · 약관 · FCM
+- [x] 진단(diagnosis) API
+- [x] 병원 데이터 적재 + 검색/상세 API
+- [x] Swagger UI
+- [x] 설정 프로파일 분리
+- [x] 에러 응답 정상화 (전역 예외 핸들러)
+- [x] 아이디 기반 인증 / 아이디 찾기 / 비밀번호 재설정
+- [x] 공용 개발 DB 구축 (OCI VM, Aiven 대체)
+- [ ] 공용 개발 DB 자동 백업
+- [ ] 병원 좌표 지오코딩 (Kakao API)
+- [x] CI/CD (main → VM 자동 배포)
+- [ ] 케이스(사고) 관련 API
+- [ ] 위 "알려진 이슈" 정리

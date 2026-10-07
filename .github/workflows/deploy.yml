@@ -1,0 +1,109 @@
+# main 에 푸시되면 VM 으로 배포한다.
+#
+# 필요한 Secrets:
+#   SSH_PRIVATE_KEY  VM 접속 키 (ssh-key-2026-07-07.key 내용 전체)
+#   SSH_HOST         158.179.163.113
+#   SSH_USER         ubuntu
+#   DB_USERNAME      recare
+#   DB_PASSWORD      VM ~/recare/.env 의 MYSQL_PASSWORD
+#
+# 이 VM 에는 다른 팀 서비스(api.hwangs.site)가 함께 떠 있다.
+# compose 프로젝트명을 반드시 명시하고 --remove-orphans 는 쓰지 않는다.
+name: Deploy to VM
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: 빌드 및 테스트
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: recare
+          MYSQL_USER: recare
+          MYSQL_PASSWORD: recare
+        ports: ['3307:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: build
+        run: ./gradlew build --no-daemon
+
+  deploy:
+    name: VM 배포
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SSH 키 설정
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy.key
+          chmod 600 ~/.ssh/deploy.key
+          ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: 소스 전송
+        run: |
+          rsync -az --delete \
+            --exclude '.git' --exclude 'build/' --exclude '.gradle/' \
+            --exclude '.env' \
+            -e "ssh -i ~/.ssh/deploy.key" \
+            ./ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/recare-be/"
+
+      - name: 빌드 및 기동
+        run: |
+          ssh -i ~/.ssh/deploy.key "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" bash -s <<'REMOTE'
+          set -e
+          cd ~/recare-be
+          cat > .env <<ENV
+          DB_USERNAME=${{ secrets.DB_USERNAME }}
+          DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+          ENV
+          chmod 600 .env
+          # 프로젝트명 명시. --remove-orphans 금지.
+          sudo docker compose -p recare-be -f deploy/docker-compose.yml --env-file .env up -d --build
+          REMOTE
+
+      - name: 기동 확인
+        run: |
+          ssh -i ~/.ssh/deploy.key "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" bash -s <<'REMOTE'
+          set -e
+          for i in $(seq 1 40); do
+            s=$(sudo docker inspect -f '{{.State.Health.Status}}' recare-be 2>/dev/null || echo none)
+            [ "$s" = "healthy" ] && echo "recare-be healthy (${i}0s 이내)" && exit 0
+            [ "$s" = "none" ] && echo "컨테이너 없음" && exit 1
+            sleep 5
+          done
+          echo "기동 확인 실패 — 로그:"
+          sudo docker logs --tail 50 recare-be
+          exit 1
+          REMOTE
+
+      - name: nginx 재적용
+        run: |
+          ssh -i ~/.ssh/deploy.key "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
+            'sudo docker exec nyyb-server-nginx-1 nginx -s reload'
+
+      - name: 외부 응답 확인
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://recare.hwangs.site/api/v1/hospitals?size=1)
+          echo "https://recare.hwangs.site → HTTP $code"
+          [ "$code" = "200" ] || exit 1
