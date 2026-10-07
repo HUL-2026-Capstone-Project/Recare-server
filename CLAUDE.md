@@ -83,11 +83,27 @@ main 푸시 → 빌드·테스트 → rsync 로 소스 전송 → docker compose
 - compose 프로젝트명을 항상 명시 (`-p recare` DB / `-p recare-be` 앱)
 - **`--remove-orphans` 금지** — 다른 스택의 nginx 가 내려가 api.hwangs.site 가 죽는다
 
+## CORS
+
+`CorsConfig` 가 `CorsConfigurationSource` bean 을 제공한다.
+`SecurityConfig` 의 `.cors(withDefaults())` 가 이 bean 을 찾아 쓰며, bean 이 없으면
+CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
+
+| 프로파일 | 허용 출처 |
+|---|---|
+| `local` / `dev` | `localhost:3000`, `localhost:5173` (및 127.0.0.1) |
+| `prod` | `CORS_ALLOWED_ORIGINS` 환경변수 (쉼표 구분) |
+
+- 와일드카드 `*` 대신 `allowedOriginPatterns` 를 쓴다. `allowCredentials=true` 와 `*` 는 함께 쓸 수 없고,
+  Vercel 프리뷰처럼 주소가 바뀌는 환경을 받으려면 패턴이 필요하다
+- **운영에 `CORS_ALLOWED_ORIGINS` 를 지정하지 않으면 브라우저 호출이 전부 막힌다.** 네이티브 앱은 영향 없음
+
 ## 인증 설계
 - **아이디(`loginId`) 기반** 회원가입 / 로그인. `loginId` 가 unique key
 - **`phone` 은 unique 가 아니다** — 한 휴대폰으로 여러 계정을 만들 수 있고 아이디 찾기에서 함께 조회된다
 - 주민등록번호는 저장하지 않는다. 앞 6자리 + 뒷자리 첫 자리로 `birthDate` 와 `gender` 만 도출한다
 - 비밀번호 규칙: 8자 이상, 영문·숫자·특수문자 각 1자 이상 (`PasswordPolicy`)
+- 휴대폰 번호는 하이픈 유무 양쪽 다 입력받고, 저장·조회는 숫자만 남긴 형태로 통일한다 (`PhoneNumber`)
 - JWT Stateless, AccessToken + RefreshToken (`UserSession` 엔티티)
   - 토큰은 `typ` 클레임으로 용도를 구분한다 (ACCESS / REFRESH / PASSWORD_RESET).
     용도가 다른 토큰으로는 API 를 호출할 수 없다
@@ -175,7 +191,6 @@ main 푸시 → 빌드·테스트 → rsync 로 소스 전송 → docker compose
 
 ## 알려진 이슈 (별도 브랜치에서 처리 예정)
 - JWT secretKey 인메모리 생성 — 재시작 시 토큰 전부 무효
-- `.cors(withDefaults())`만 있고 `CorsConfigurationSource` bean 부재 — CORS 실질 미설정
 - 병원 검색 `LIKE` 와일드카드(`%`, `_`) 미이스케이프
 - 페이지 `size` 상한 없음
 - `updatedAt` 자동 갱신 없음 (`@PreUpdate`/auditing 부재)
