@@ -1,5 +1,6 @@
 package com.recare.user.dto
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.recare.user.domain.User
 import java.time.LocalDate
 
@@ -14,6 +15,7 @@ data class UserResponse(
     val email: String?,
     val address: String?,
     val language: String,
+    @get:JsonProperty("isVerified")
     val isVerified: Boolean
 ) {
     companion object {

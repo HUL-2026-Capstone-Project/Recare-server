@@ -1,5 +1,6 @@
 package com.recare.hospital.dto
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.recare.hospital.domain.Hospital
 
 data class HospitalResponse(
@@ -9,6 +10,7 @@ data class HospitalResponse(
     val postalCode: String?,
     val address: String,
     val phone: String?,
+    @get:JsonProperty("isDesignated")
     val isDesignated: Boolean,
     val specialty: String?,
     val supportsCompensation: Boolean,
