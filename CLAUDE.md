@@ -60,10 +60,21 @@ SSH keepalive(30초)가 걸려 있어 유휴 상태로 끊기지 않습니다.
 - 자동 백업이 아직 없습니다
 
 ## 인증 설계
-- **전화번호 기반** 회원가입 / 로그인 (phone이 unique key)
+- **아이디(`loginId`) 기반** 회원가입 / 로그인. `loginId` 가 unique key
+- **`phone` 은 unique 가 아니다** — 한 휴대폰으로 여러 계정을 만들 수 있고 아이디 찾기에서 함께 조회된다
+- 주민등록번호는 저장하지 않는다. 앞 6자리 + 뒷자리 첫 자리로 `birthDate` 와 `gender` 만 도출한다
+- 비밀번호 규칙: 8자 이상, 영문·숫자·특수문자 각 1자 이상 (`PasswordPolicy`)
 - JWT Stateless, AccessToken + RefreshToken (`UserSession` 엔티티)
-- 공개 엔드포인트: `auth/signup`, `auth/signin`, `auth/token/refresh`, `auth/verify/**`, `GET /api/v1/hospitals/**`, Swagger
+  - 토큰은 `typ` 클레임으로 용도를 구분한다 (ACCESS / REFRESH / PASSWORD_RESET).
+    용도가 다른 토큰으로는 API 를 호출할 수 없다
+- 본인인증 코드는 대상(`target`) + 종류(PHONE/EMAIL) + 목적(SIGNUP/FIND_ID/RESET_PASSWORD)으로 구분
+  - SMS·메일 발송은 MVP mock. 서버 로그에 `[인증번호] type=.. purpose=.. target=.. code=..` 로 출력된다
+- 공개 엔드포인트: `auth/signup`, `auth/signin`, `auth/check-id`, `auth/token/refresh`,
+  `auth/verify/**`, `auth/email/verify/**`, `auth/find-id/**`, `auth/password/reset**`,
+  `GET /api/v1/hospitals/**`, Swagger
 - 나머지 전체 인증 필요
+- 간편로그인(Face ID / 지문인식)은 기기에 저장된 refreshToken 을 생체인증으로 잠금해제하는 방식이라
+  서버 추가 구현이 없다
 
 ## API 규칙
 - Base path: `/api/v1/`
@@ -74,11 +85,19 @@ SSH keepalive(30초)가 걸려 있어 유휴 상태로 끊기지 않습니다.
 ## 구현된 API
 | 메서드 | 경로 | 인증 |
 |--------|------|------|
+| GET | `/api/v1/auth/check-id?loginId=` | 불필요 |
 | POST | `/api/v1/auth/signup` | 불필요 |
 | POST | `/api/v1/auth/signin` | 불필요 |
 | POST | `/api/v1/auth/token/refresh` | 불필요 |
 | POST | `/api/v1/auth/verify/send` | 불필요 |
 | POST | `/api/v1/auth/verify/check` | 불필요 |
+| POST | `/api/v1/auth/email/verify/send` | 불필요 |
+| POST | `/api/v1/auth/email/verify/check` | 불필요 |
+| POST | `/api/v1/auth/find-id/phone` | 불필요 |
+| POST | `/api/v1/auth/find-id/email` | 불필요 |
+| POST | `/api/v1/auth/password/reset/verify/phone` | 불필요 |
+| POST | `/api/v1/auth/password/reset/verify/email` | 불필요 |
+| POST | `/api/v1/auth/password/reset` | 불필요 |
 | POST | `/api/v1/auth/logout` | 필요 |
 | PUT | `/api/v1/auth/password` | 필요 |
 | GET | `/api/v1/users/my` | 필요 |
@@ -96,6 +115,18 @@ SSH keepalive(30초)가 걸려 있어 유휴 상태로 끊기지 않습니다.
 | GET | `/api/v1/diagnosis/sessions/{id}/result` | 필요 |
 | GET | `/api/v1/hospitals` | 불필요 |
 | GET | `/api/v1/hospitals/{id}` | 불필요 |
+
+### 회원가입 흐름
+1. `GET /auth/check-id?loginId=` 로 아이디 중복 확인
+2. `POST /auth/verify/send` (purpose=SIGNUP) → `POST /auth/verify/check` 로 휴대폰 인증
+3. `POST /auth/signup` — `name, loginId, password, residentFront(6자리), residentGenderDigit(1자리), carrier, phone, address, email?`
+
+### 아이디 찾기 / 비밀번호 재설정
+- 아이디 찾기: `verify/send`(purpose=FIND_ID) → `find-id/phone` 또는 `email/verify/send` → `find-id/email`
+  - 응답은 **마스킹된 아이디 목록**. 전체 아이디는 내려주지 않는다
+- 비밀번호 재설정: `verify/send`(purpose=RESET_PASSWORD) → `password/reset/verify/{phone|email}` 로
+  `resetToken`(10분) 발급 → `password/reset` 으로 새 비밀번호 설정
+  - 비밀번호 변경·재설정 시 기존 세션을 전부 만료시킨다
 
 ### GET /api/v1/hospitals 파라미터
 | 파라미터 | 설명 | 기본값 |
@@ -115,8 +146,6 @@ SSH keepalive(30초)가 걸려 있어 유휴 상태로 끊기지 않습니다.
 - 로컬 Docker DB 와 공용 개발 DB 양쪽에 동일하게 6,342건 적재돼 있음
 
 ## 알려진 이슈 (별도 브랜치에서 처리 예정)
-- 모든 에러가 403 빈 응답으로 나감 — `/error` permitAll 누락 + 전역 예외 핸들러 부재
-- 로그인 실패 메시지가 계정 존재 여부를 노출
 - JWT secretKey 인메모리 생성 — 재시작 시 토큰 전부 무효
 - `.cors(withDefaults())`만 있고 `CorsConfigurationSource` bean 부재 — CORS 실질 미설정
 - 병원 검색 `LIKE` 와일드카드(`%`, `_`) 미이스케이프
@@ -130,6 +159,8 @@ SSH keepalive(30초)가 걸려 있어 유휴 상태로 끊기지 않습니다.
 - [x] 병원 데이터 적재 + 검색/상세 API
 - [x] Swagger UI
 - [x] 설정 프로파일 분리
+- [x] 에러 응답 정상화 (전역 예외 핸들러)
+- [x] 아이디 기반 인증 / 아이디 찾기 / 비밀번호 재설정
 - [x] 공용 개발 DB 구축 (OCI VM, Aiven 대체)
 - [ ] 공용 개발 DB 자동 백업
 - [ ] 병원 좌표 지오코딩 (Kakao API)

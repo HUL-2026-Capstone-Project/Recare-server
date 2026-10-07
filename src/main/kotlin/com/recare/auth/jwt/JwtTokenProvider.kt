@@ -7,6 +7,9 @@ import org.springframework.stereotype.Component
 import java.util.Date
 import javax.crypto.SecretKey
 
+/** 토큰 용도. 용도가 다른 토큰이 서로 통용되지 않도록 typ 클레임으로 구분한다. */
+enum class TokenType { ACCESS, REFRESH, PASSWORD_RESET }
+
 @Component
 class JwtTokenProvider {
 
@@ -14,50 +17,45 @@ class JwtTokenProvider {
 
     private val accessTokenValidity: Long = 1000L * 60 * 60 * 24
     private val refreshTokenValidity: Long = 1000L * 60 * 60 * 24 * 14
+    private val passwordResetTokenValidity: Long = 1000L * 60 * 10
 
-    fun createToken(userId: Long): String {
+    val passwordResetTokenValiditySeconds: Long get() = passwordResetTokenValidity / 1000
+
+    private fun create(userId: Long, type: TokenType, validity: Long): String {
         val now = Date()
-        val expiry = Date(now.time + accessTokenValidity)
-
         return Jwts.builder()
             .setSubject(userId.toString())
+            .claim(TYPE_CLAIM, type.name)
             .setIssuedAt(now)
-            .setExpiration(expiry)
+            .setExpiration(Date(now.time + validity))
             .signWith(secretKey)
             .compact()
     }
 
-    fun createRefreshToken(userId: Long): String {
-        val now = Date()
-        val expiry = Date(now.time + refreshTokenValidity)
+    fun createToken(userId: Long): String = create(userId, TokenType.ACCESS, accessTokenValidity)
 
-        return Jwts.builder()
-            .setSubject(userId.toString())
-            .setIssuedAt(now)
-            .setExpiration(expiry)
-            .signWith(secretKey)
-            .compact()
-    }
+    fun createRefreshToken(userId: Long): String = create(userId, TokenType.REFRESH, refreshTokenValidity)
 
-    fun getUserId(token: String): Long {
-        return Jwts.parserBuilder()
-            .setSigningKey(secretKey)
-            .build()
-            .parseClaimsJws(token)
-            .body
-            .subject
-            .toLong()
-    }
+    fun createPasswordResetToken(userId: Long): String =
+        create(userId, TokenType.PASSWORD_RESET, passwordResetTokenValidity)
 
-    fun validateToken(token: String): Boolean {
-        return try {
-            Jwts.parserBuilder()
-                .setSigningKey(secretKey)
-                .build()
-                .parseClaimsJws(token)
-            true
-        } catch (e: Exception) {
-            false
-        }
+    /** 서명·만료와 함께 용도까지 확인한다. 통과하면 userId 를 돌려준다. */
+    fun parseUserId(token: String, expected: TokenType): Long? = runCatching {
+        val claims = Jwts.parserBuilder().setSigningKey(secretKey).build()
+            .parseClaimsJws(token).body
+        if (claims[TYPE_CLAIM] != expected.name) return null
+        claims.subject.toLong()
+    }.getOrNull()
+
+    fun getUserId(token: String): Long =
+        Jwts.parserBuilder().setSigningKey(secretKey).build()
+            .parseClaimsJws(token).body.subject.toLong()
+
+    fun validateToken(token: String): Boolean = parseUserId(token, TokenType.ACCESS) != null
+
+    fun validateRefreshToken(token: String): Boolean = parseUserId(token, TokenType.REFRESH) != null
+
+    private companion object {
+        const val TYPE_CLAIM = "typ"
     }
 }
