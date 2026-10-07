@@ -9,6 +9,7 @@ import com.recare.auth.jwt.JwtTokenProvider
 import com.recare.auth.jwt.TokenType
 import com.recare.auth.repository.UserSessionRepository
 import com.recare.auth.repository.VerificationCodeRepository
+import com.recare.common.PhoneNumber
 import com.recare.common.exception.UnauthorizedException
 import com.recare.user.domain.User
 import com.recare.user.repository.UserRepository
@@ -46,14 +47,15 @@ class AuthService(
             throw IllegalArgumentException("이미 사용 중인 아이디입니다.")
         }
 
-        requireVerified(request.phone, VerificationType.PHONE, VerificationPurpose.SIGNUP)
+        val phone = PhoneNumber.normalize(request.phone)
+        requireVerified(phone, VerificationType.PHONE, VerificationPurpose.SIGNUP)
 
         val user = User(
             loginId = request.loginId,
             name = request.name,
             birthDate = parseBirthDate(request.residentFront, request.residentGenderDigit),
             gender = parseGender(request.residentGenderDigit),
-            phone = request.phone,
+            phone = phone,
             carrier = request.carrier,
             email = request.email,
             passwordHash = passwordEncoder.encode(request.password)!!,
@@ -121,11 +123,11 @@ class AuthService(
 
     @Transactional
     fun sendVerificationCode(request: VerifySendRequest) =
-        issueCode(request.phone, VerificationType.PHONE, request.purpose)
+        issueCode(PhoneNumber.normalize(request.phone), VerificationType.PHONE, request.purpose)
 
     @Transactional
     fun checkVerificationCode(request: VerifyCheckRequest): VerifyCheckResponse {
-        verifyCode(request.phone, VerificationType.PHONE, request.purpose, request.code)
+        verifyCode(PhoneNumber.normalize(request.phone), VerificationType.PHONE, request.purpose, request.code)
         return VerifyCheckResponse(verified = true)
     }
 
@@ -143,9 +145,10 @@ class AuthService(
 
     @Transactional
     fun findIdByPhone(request: FindIdByPhoneRequest): FindIdResponse {
-        verifyCode(request.phone, VerificationType.PHONE, VerificationPurpose.FIND_ID, request.code)
+        val phone = PhoneNumber.normalize(request.phone)
+        verifyCode(phone, VerificationType.PHONE, VerificationPurpose.FIND_ID, request.code)
         return toFindIdResponse(
-            userRepository.findAllByNameAndPhoneOrderByCreatedAtAsc(request.name, request.phone)
+            userRepository.findAllByNameAndPhoneOrderByCreatedAtAsc(request.name, phone)
         )
     }
 
@@ -161,8 +164,9 @@ class AuthService(
 
     @Transactional
     fun verifyPasswordResetByPhone(request: PasswordResetVerifyByPhoneRequest): PasswordResetTokenResponse {
-        verifyCode(request.phone, VerificationType.PHONE, VerificationPurpose.RESET_PASSWORD, request.code)
-        val user = userRepository.findByLoginIdAndPhone(request.loginId, request.phone)
+        val phone = PhoneNumber.normalize(request.phone)
+        verifyCode(phone, VerificationType.PHONE, VerificationPurpose.RESET_PASSWORD, request.code)
+        val user = userRepository.findByLoginIdAndPhone(request.loginId, phone)
             ?: throw UnauthorizedException("입력하신 정보와 일치하는 계정이 없습니다.")
         return issueResetToken(user.id)
     }

@@ -33,3 +33,12 @@ springdoc:
     path: /v3/api-docs
   # 실제 컨트롤러가 있는 경로만 문서화
   paths-to-match: /api/v1/**
+
+# 허용할 웹 프론트 출처. 프로파일에서 덮어쓴다.
+# 네이티브 앱은 CORS 대상이 아니라 설정할 필요가 없다.
+cors:
+  allowed-origins:
+    - http://localhost:3000
+    - http://localhost:5173
+    - http://127.0.0.1:3000
+    - http://127.0.0.1:5173
