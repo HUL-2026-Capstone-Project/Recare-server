@@ -19,3 +19,17 @@ spring:
 
 server:
   port: 8080
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    # 태그·엔드포인트를 알파벳순이 아니라 보기 좋은 순서로
+    tags-sorter: alpha
+    operations-sorter: method
+    # 새로고침해도 Authorize 에 넣은 토큰을 유지
+    persist-authorization: true
+    display-request-duration: true
+  api-docs:
+    path: /v3/api-docs
+  # 실제 컨트롤러가 있는 경로만 문서화
+  paths-to-match: /api/v1/**
