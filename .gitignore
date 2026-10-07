@@ -38,3 +38,6 @@ out/
 
 ### Kotlin ###
 .kotlin
+
+### 로컬 전용 비밀값 ###
+.kakao-key
