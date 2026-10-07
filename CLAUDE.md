@@ -77,7 +77,7 @@ main 푸시 → 빌드·테스트 → rsync 로 소스 전송 → docker compose
 - 서비스 주소: **https://recare.hwangs.site**
 - DB 는 같은 VM 의 `recare-mysql` 컨테이너에 `recare_default` 네트워크로 접근한다 (터널 불필요)
 
-필요한 GitHub Secrets: `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_USER`, `DB_USERNAME`, `DB_PASSWORD`
+필요한 GitHub Secrets: `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_USER`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET_KEY`
 
 이 VM 에는 다른 팀 서비스(api.hwangs.site)가 함께 떠 있다. 반드시 지킬 것:
 - compose 프로젝트명을 항상 명시 (`-p recare` DB / `-p recare-be` 앱)
@@ -111,6 +111,12 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - JWT Stateless, AccessToken + RefreshToken (`UserSession` 엔티티)
   - 토큰은 `typ` 클레임으로 용도를 구분한다 (ACCESS / REFRESH / PASSWORD_RESET).
     용도가 다른 토큰으로는 API 를 호출할 수 없다
+  - **서명 키는 설정값이다** (`jwt.secret-key`). 코드에서 생성하면 재시작마다 토큰이 전부
+    무효가 되고 인스턴스를 여러 개 띄울 수 없다
+    - `local`/`dev`: `application.yml` 의 개발 전용 고정 키 (재시작해도 토큰 유지)
+    - `prod`: `JWT_SECRET_KEY` 환경변수 **필수**. 없거나 32바이트 미만이면 기동 중단
+    - 키 생성: `openssl rand -base64 48` · 키를 바꾸면 전체 재로그인 필요
+  - 유효기간도 설정값이다 (`jwt.*-validity-seconds`)
 - 본인인증 코드는 대상(`target`) + 종류(PHONE/EMAIL) + 목적(SIGNUP/FIND_ID/RESET_PASSWORD)으로 구분
   - SMS·메일 발송은 MVP mock. 서버 로그에 `[인증번호] type=.. purpose=.. target=.. code=..` 로 출력된다
 - 공개 엔드포인트: `auth/signup`, `auth/signin`, `auth/check-id`, `auth/token/refresh`,
@@ -198,7 +204,6 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
   - 재실행하면 좌표가 없는 건만 이어서 처리한다. 카카오 REST API 키를 `.kakao-key` 에 둔다(커밋 금지)
 
 ## 알려진 이슈 (별도 브랜치에서 처리 예정)
-- JWT secretKey 인메모리 생성 — 재시작 시 토큰 전부 무효
 - 병원 검색 `LIKE` 와일드카드(`%`, `_`) 미이스케이프
 - 페이지 `size` 상한 없음
 - `updatedAt` 자동 갱신 없음 (`@PreUpdate`/auditing 부재)
@@ -217,4 +222,5 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - [ ] 병원 좌표 지오코딩 (Kakao API)
 - [x] CI/CD (main → VM 자동 배포)
 - [ ] 케이스(사고) 관련 API
+- [x] JWT 서명 키 설정값 분리
 - [ ] 위 "알려진 이슈" 정리

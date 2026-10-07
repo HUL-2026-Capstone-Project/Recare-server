@@ -1,8 +1,9 @@
 package com.recare.auth.jwt
 
 import io.jsonwebtoken.Jwts
-import io.jsonwebtoken.SignatureAlgorithm
+import io.jsonwebtoken.io.Decoders
 import io.jsonwebtoken.security.Keys
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.stereotype.Component
 import java.util.Date
 import javax.crypto.SecretKey
@@ -11,15 +12,35 @@ import javax.crypto.SecretKey
 enum class TokenType { ACCESS, REFRESH, PASSWORD_RESET }
 
 @Component
-class JwtTokenProvider {
+@EnableConfigurationProperties(JwtProperties::class)
+class JwtTokenProvider(
+    private val properties: JwtProperties
+) {
 
-    private val secretKey: SecretKey = Keys.secretKeyFor(SignatureAlgorithm.HS256)
+    /**
+     * 설정된 키로 서명한다. 값이 없거나 너무 짧으면 기동 단계에서 중단한다.
+     * 예전에는 Keys.secretKeyFor 로 매번 새 키를 만들어, 재배포할 때마다 모든 토큰이 무효가 됐다.
+     */
+    private val secretKey: SecretKey = run {
+        val raw = properties.secretKey
+        require(raw.isNotBlank()) {
+            "jwt.secret-key 가 설정되지 않았습니다. 운영에서는 JWT_SECRET_KEY 환경변수로 주입하세요. " +
+                "키 생성: openssl rand -base64 48"
+        }
+        // Base64 로 먼저 읽고, 실패하면 평문 바이트로 쓴다
+        val bytes = runCatching { Decoders.BASE64.decode(raw) }.getOrElse { raw.toByteArray(Charsets.UTF_8) }
+        require(bytes.size >= 32) {
+            "jwt.secret-key 가 너무 짧습니다(${bytes.size}바이트). HS256 은 32바이트 이상이 필요합니다. " +
+                "키 생성: openssl rand -base64 48"
+        }
+        Keys.hmacShaKeyFor(bytes)
+    }
 
-    private val accessTokenValidity: Long = 1000L * 60 * 60 * 24
-    private val refreshTokenValidity: Long = 1000L * 60 * 60 * 24 * 14
-    private val passwordResetTokenValidity: Long = 1000L * 60 * 10
+    private val accessTokenValidity = properties.accessTokenValiditySeconds * 1000
+    private val refreshTokenValidity = properties.refreshTokenValiditySeconds * 1000
+    private val passwordResetTokenValidity = properties.passwordResetTokenValiditySeconds * 1000
 
-    val passwordResetTokenValiditySeconds: Long get() = passwordResetTokenValidity / 1000
+    val passwordResetTokenValiditySeconds: Long get() = properties.passwordResetTokenValiditySeconds
 
     private fun create(userId: Long, type: TokenType, validity: Long): String {
         val now = Date()

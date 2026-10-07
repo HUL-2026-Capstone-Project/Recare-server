@@ -20,3 +20,11 @@ spring:
 #   CORS_ALLOWED_ORIGINS=https://recare.hwangs.site,https://app.example.com
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:https://recare.hwangs.site,http://localhost:3000,http://localhost:5173}
+
+# 운영 JWT 서명 키. 반드시 환경변수로 주입한다.
+# 값이 없거나 32바이트 미만이면 기동 단계에서 중단된다.
+#   키 생성: openssl rand -base64 48
+#
+# 키를 바꾸면 발급된 모든 토큰이 무효가 되어 전체 재로그인이 필요하다.
+jwt:
+  secret-key: ${JWT_SECRET_KEY:}

@@ -42,3 +42,15 @@ cors:
     - http://localhost:5173
     - http://127.0.0.1:3000
     - http://127.0.0.1:5173
+
+# JWT 서명 키와 토큰 유효기간.
+# 아래는 **로컬 개발 전용 고정 키**다. 운영에서는 application-prod.yml 이
+# JWT_SECRET_KEY 환경변수로 덮어쓴다. 이 값을 운영에 쓰지 말 것.
+#
+# 키를 코드에서 생성하면 재시작할 때마다 발급된 토큰이 전부 무효가 되고,
+# 인스턴스를 여러 개 띄우면 서로 발급한 토큰을 인정하지 못한다.
+jwt:
+  secret-key: CDK2u5uNtSd66nziRy94R1ceb/L2rSe+osn1g4t6SeBDUXwMhPlI7PCGU+NP87UK
+  access-token-validity-seconds: 86400       # 24시간
+  refresh-token-validity-seconds: 1209600    # 14일
+  password-reset-token-validity-seconds: 600 # 10분
