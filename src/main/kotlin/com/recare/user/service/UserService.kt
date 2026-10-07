@@ -35,6 +35,9 @@ class UserService(
         request.name?.let { user.name = it }
         request.gender?.let { user.gender = it }
         request.language?.let { user.language = it }
+        request.address?.let { user.address = it }
+        request.carrier?.let { user.carrier = it }
+        request.email?.let { user.email = it }
 
         user.updatedAt = LocalDateTime.now()
 

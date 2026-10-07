@@ -1,23 +1,34 @@
 package com.recare.user.dto
 
 import com.recare.user.domain.User
+import java.time.LocalDate
 
 data class UserResponse(
     val id: Long,
+    val loginId: String,
     val name: String,
-    val phone: String,
+    val birthDate: LocalDate?,
     val gender: String?,
-    val language: String
+    val phone: String,
+    val carrier: String?,
+    val email: String?,
+    val address: String?,
+    val language: String,
+    val isVerified: Boolean
 ) {
     companion object {
-        fun from(user: User): UserResponse {
-            return UserResponse(
-                id = user.id,
-                name = user.name,
-                phone = user.phone,
-                gender = user.gender,
-                language = user.language
-            )
-        }
+        fun from(user: User) = UserResponse(
+            id = user.id,
+            loginId = user.loginId,
+            name = user.name,
+            birthDate = user.birthDate,
+            gender = user.gender,
+            phone = user.phone,
+            carrier = user.carrier,
+            email = user.email,
+            address = user.address,
+            language = user.language,
+            isVerified = user.isVerified
+        )
     }
 }

@@ -18,8 +18,13 @@ class JwtAuthenticationFilter(
     override fun shouldNotFilter(request: HttpServletRequest): Boolean {
         val path = request.servletPath
 
-        return path == "/api/v1/auth/signup" ||
+        return path.startsWith("/api/v1/auth/verify/") ||
+                path.startsWith("/api/v1/auth/email/verify/") ||
+                path.startsWith("/api/v1/auth/find-id/") ||
+                path.startsWith("/api/v1/auth/password/reset") ||
+                path == "/api/v1/auth/signup" ||
                 path == "/api/v1/auth/signin" ||
+                path == "/api/v1/auth/check-id" ||
                 path == "/api/v1/auth/token/refresh"
     }
 

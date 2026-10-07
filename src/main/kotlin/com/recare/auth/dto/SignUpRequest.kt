@@ -1,16 +1,43 @@
 package com.recare.auth.dto
 
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
 
 data class SignUpRequest(
     @field:NotBlank
     val name: String,
 
     @field:NotBlank
+    @field:Pattern(
+        regexp = "^[a-zA-Z0-9_]{4,20}$",
+        message = "아이디는 영문, 숫자, 밑줄 조합 4~20자여야 합니다."
+    )
+    val loginId: String,
+
+    @field:NotBlank
+    @field:Pattern(regexp = PasswordPolicy.REGEX, message = PasswordPolicy.MESSAGE)
+    val password: String,
+
+    /** 주민등록번호 앞 6자리 (YYMMDD) */
+    @field:NotBlank
+    @field:Pattern(regexp = "^\\d{6}$", message = "주민등록번호 앞 6자리를 입력해주세요.")
+    val residentFront: String,
+
+    /** 주민등록번호 뒷자리 첫 1자리. 출생연도 세기와 성별 판별에만 쓰고 저장하지 않는다. */
+    @field:NotBlank
+    @field:Pattern(regexp = "^[0-9]$", message = "주민등록번호 뒷자리 첫 자리를 입력해주세요.")
+    val residentGenderDigit: String,
+
+    @field:NotBlank
+    @field:Pattern(regexp = "^(SKT|KT|LGU|MVNO)$", message = "통신사를 선택해주세요.")
+    val carrier: String,
+
+    @field:NotBlank
+    @field:Pattern(regexp = "^01[0-9]{8,9}$", message = "휴대폰 번호 형식이 올바르지 않습니다.")
     val phone: String,
 
     @field:NotBlank
-    val password: String,
+    val address: String,
 
-    val gender: String? = null,
+    val email: String? = null
 )
