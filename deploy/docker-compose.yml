@@ -18,6 +18,7 @@ services:
       DB_URL: jdbc:mysql://recare-mysql:3306/recare?serverTimezone=Asia/Seoul&rewriteBatchedStatements=true
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       TZ: Asia/Seoul
     networks:
       - web
