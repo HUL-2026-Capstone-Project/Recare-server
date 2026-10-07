@@ -1,6 +1,8 @@
 package com.recare.config
 
 import com.recare.auth.jwt.JwtAuthenticationFilter
+import com.recare.common.exception.JsonAccessDeniedHandler
+import com.recare.common.exception.JsonAuthenticationEntryPoint
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.Customizer.withDefaults
@@ -13,7 +15,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 class SecurityConfig(
-    private val jwtAuthenticationFilter: JwtAuthenticationFilter
+    private val jwtAuthenticationFilter: JwtAuthenticationFilter,
+    private val jsonAuthenticationEntryPoint: JsonAuthenticationEntryPoint,
+    private val jsonAccessDeniedHandler: JsonAccessDeniedHandler
 ) {
 
     @Bean
@@ -40,6 +44,7 @@ class SecurityConfig(
                         "/api/v1/auth/token/refresh",
                         "/api/v1/auth/verify/send",
                         "/api/v1/auth/verify/check",
+                        "/error",
                         "/api/v1/hospitals",
                         "/api/v1/hospitals/**",
                         "/swagger-ui.html",
@@ -48,6 +53,10 @@ class SecurityConfig(
                         "/v3/api-docs/**"
                     ).permitAll()
                     .anyRequest().authenticated()
+            }
+            .exceptionHandling {
+                it.authenticationEntryPoint(jsonAuthenticationEntryPoint)
+                it.accessDeniedHandler(jsonAccessDeniedHandler)
             }
             .addFilterBefore(
                 jwtAuthenticationFilter,

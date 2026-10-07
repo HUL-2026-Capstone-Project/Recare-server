@@ -2,6 +2,7 @@ package com.recare.auth.service
 
 import com.recare.auth.domain.UserSession
 import com.recare.auth.dto.AuthResponse
+import com.recare.common.exception.UnauthorizedException
 import com.recare.auth.dto.LoginRequest
 import com.recare.auth.dto.PasswordChangeRequest
 import com.recare.auth.dto.SignUpRequest
@@ -68,11 +69,12 @@ class AuthService(
 
     @Transactional
     fun signIn(request: LoginRequest): AuthResponse {
+        // 전화번호 존재 여부가 드러나지 않도록 두 경우 모두 같은 메시지로 응답한다.
         val user = userRepository.findByPhone(request.phone)
-            ?: throw IllegalArgumentException("가입되지 않은 전화번호입니다.")
+            ?: throw UnauthorizedException("전화번호 또는 비밀번호가 일치하지 않습니다.")
 
         if (!passwordEncoder.matches(request.password, user.passwordHash)) {
-            throw IllegalArgumentException("비밀번호가 일치하지 않습니다.")
+            throw UnauthorizedException("전화번호 또는 비밀번호가 일치하지 않습니다.")
         }
 
         val accessToken = jwtTokenProvider.createToken(user.id)
