@@ -96,7 +96,11 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 
 - 와일드카드 `*` 대신 `allowedOriginPatterns` 를 쓴다. `allowCredentials=true` 와 `*` 는 함께 쓸 수 없고,
   Vercel 프리뷰처럼 주소가 바뀌는 환경을 받으려면 패턴이 필요하다
-- **운영에 `CORS_ALLOWED_ORIGINS` 를 지정하지 않으면 브라우저 호출이 전부 막힌다.** 네이티브 앱은 영향 없음
+- **허용 출처가 비어 있으면 CORS 매핑을 아예 등록하지 않는다.** 빈 목록을 등록하면 Spring 이
+  "아무 출처도 허용 안 함" 으로 해석해 Origin 헤더가 붙은 모든 요청을 403 `Invalid CORS request` 로
+  거부한다. 같은 출처의 Swagger UI 까지 막히므로 이 경우에는 검사를 걸지 않는다
+- 운영 기본값에 서비스 자신의 출처(`https://recare.hwangs.site`)와 로컬 개발 포트가 들어 있다.
+  웹 프론트가 생기면 `CORS_ALLOWED_ORIGINS` 환경변수로 덮어쓴다
 
 ## 인증 설계
 - **아이디(`loginId`) 기반** 회원가입 / 로그인. `loginId` 가 unique key
