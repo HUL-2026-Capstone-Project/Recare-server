@@ -59,6 +59,30 @@ SSH keepalive(30초)가 걸려 있어 유휴 상태로 끊기지 않습니다.
 - **`--remove-orphans` 금지** — 다른 스택의 nginx 가 내려가 api.hwangs.site 가 죽습니다
 - 자동 백업이 아직 없습니다
 
+## 배포 (CI/CD)
+
+`main` 에 푸시되면 GitHub Actions 가 VM 으로 자동 배포한다. (`.github/workflows/deploy.yml`)
+
+```
+main 푸시 → 빌드·테스트 → rsync 로 소스 전송 → docker compose 빌드·기동
+         → 헬스체크 → nginx reload → 외부 응답 확인
+```
+
+| 파일 | 용도 |
+|------|------|
+| `deploy/Dockerfile` | 멀티스테이지. 래퍼(`./gradlew`)로 빌드해 로컬·CI 와 버전을 맞춤 |
+| `deploy/docker-compose.yml` | compose 프로젝트 **`recare-be`**. 포트 비공개, `web` + `recare_default` 네트워크 |
+| `deploy/nginx-recare.conf` | `~/sott/nyyb-server/nginx/conf.d/recare.conf` 로 복사해서 사용 |
+
+- 서비스 주소: **https://recare.hwangs.site**
+- DB 는 같은 VM 의 `recare-mysql` 컨테이너에 `recare_default` 네트워크로 접근한다 (터널 불필요)
+
+필요한 GitHub Secrets: `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_USER`, `DB_USERNAME`, `DB_PASSWORD`
+
+이 VM 에는 다른 팀 서비스(api.hwangs.site)가 함께 떠 있다. 반드시 지킬 것:
+- compose 프로젝트명을 항상 명시 (`-p recare` DB / `-p recare-be` 앱)
+- **`--remove-orphans` 금지** — 다른 스택의 nginx 가 내려가 api.hwangs.site 가 죽는다
+
 ## 인증 설계
 - **아이디(`loginId`) 기반** 회원가입 / 로그인. `loginId` 가 unique key
 - **`phone` 은 unique 가 아니다** — 한 휴대폰으로 여러 계정을 만들 수 있고 아이디 찾기에서 함께 조회된다
@@ -164,5 +188,6 @@ SSH keepalive(30초)가 걸려 있어 유휴 상태로 끊기지 않습니다.
 - [x] 공용 개발 DB 구축 (OCI VM, Aiven 대체)
 - [ ] 공용 개발 DB 자동 백업
 - [ ] 병원 좌표 지오코딩 (Kakao API)
+- [x] CI/CD (main → VM 자동 배포)
 - [ ] 케이스(사고) 관련 API
 - [ ] 위 "알려진 이슈" 정리

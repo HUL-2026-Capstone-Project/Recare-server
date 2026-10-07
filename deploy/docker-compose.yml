@@ -1,0 +1,36 @@
+# Recare 서버 애플리케이션.
+#
+# 배포 시 반드시 프로젝트명을 명시할 것:
+#   sudo docker compose -p recare-be up -d --build
+# --remove-orphans 는 절대 쓰지 말 것 (다른 스택의 nginx 가 내려감)
+#
+# 포트를 공개하지 않는다. nginx 가 외부 네트워크 web 을 통해 프록시한다.
+# DB 는 recare 스택의 recare-mysql 컨테이너를 recare_default 네트워크로 접근한다.
+services:
+  recare-be:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: recare-be
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:mysql://recare-mysql:3306/recare?serverTimezone=Asia/Seoul&rewriteBatchedStatements=true
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Seoul
+    networks:
+      - web
+      - recare_default
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -fsS http://localhost:8080/api/v1/hospitals?size=1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+networks:
+  web:
+    external: true
+  recare_default:
+    external: true
