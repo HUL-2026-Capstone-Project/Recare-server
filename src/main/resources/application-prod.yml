@@ -14,5 +14,9 @@ spring:
 # 운영에서 허용할 프론트 출처. 쉼표로 구분해 환경변수로 주입한다.
 #   CORS_ALLOWED_ORIGINS=https://recare.example.com,https://*.vercel.app
 # 지정하지 않으면 브라우저에서의 호출이 전부 막힌다(네이티브 앱은 영향 없음).
+# 비워두면 CORS 검사를 적용하지 않는다(네이티브 앱만 쓰는 경우).
+# 기본값에 서비스 자신의 출처를 넣어 운영 Swagger UI 가 동작하게 한다.
+# 웹 프론트가 생기면 환경변수로 덮어쓴다.
+#   CORS_ALLOWED_ORIGINS=https://recare.hwangs.site,https://app.example.com
 cors:
-  allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:https://recare.hwangs.site,http://localhost:3000,http://localhost:5173}
