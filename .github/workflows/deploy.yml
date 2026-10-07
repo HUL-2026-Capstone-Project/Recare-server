@@ -53,12 +53,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 시크릿을 run 스크립트에 직접 치환하면 개행이 깨져 libcrypto 오류가 난다.
+      # env 로 넘기고 printf 로 써야 PEM 형식이 그대로 보존된다.
       - name: SSH 키 설정
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy.key
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy.key
           chmod 600 ~/.ssh/deploy.key
-          ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+          # 형식이 깨졌으면 여기서 바로 멈춰 원인을 분명히 한다
+          if ! ssh-keygen -y -f ~/.ssh/deploy.key > /dev/null 2>&1; then
+            echo "SSH_PRIVATE_KEY 시크릿의 형식이 올바르지 않습니다."
+            echo "키 파일 전체(-----BEGIN 부터 -----END 줄까지)를 그대로 붙여넣었는지 확인하세요."
+            echo "현재 파일: $(wc -l < ~/.ssh/deploy.key)줄"
+            head -1 ~/.ssh/deploy.key
+            tail -1 ~/.ssh/deploy.key
+            exit 1
+          fi
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          echo "키 정상 로드됨"
 
       - name: 소스 전송
         run: |
