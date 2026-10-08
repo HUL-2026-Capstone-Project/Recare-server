@@ -4,13 +4,17 @@ import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.AuthenticationException
 import org.springframework.validation.FieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.servlet.resource.NoResourceFoundException
+import tools.jackson.databind.DatabindException
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
@@ -45,6 +49,43 @@ class GlobalExceptionHandler {
                     message = it.defaultMessage ?: "올바르지 않은 값입니다."
                 )
             }
+        )
+
+    /**
+     * 본문을 객체로 못 바꾼 경우 — JSON 문법 오류, 필수값 누락, enum·날짜 형식 오류.
+     * 처리하지 않으면 500 으로 떨어지므로 400 으로 돌리고, 알 수 있으면 필드명을 알려준다.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun handleNotReadable(e: HttpMessageNotReadableException, request: HttpServletRequest): ResponseEntity<ErrorResponse> {
+        val field = (e.cause as? DatabindException)?.path
+            ?.mapNotNull { it.propertyName ?: it.index.takeIf { i -> i >= 0 }?.let { i -> "[$i]" } }
+            ?.joinToString(".")
+            ?.replace(".[", "[")
+            ?.takeIf { it.isNotBlank() }
+        return if (field == null) {
+            build(HttpStatus.BAD_REQUEST, "요청 본문을 읽을 수 없습니다. JSON 형식을 확인해주세요.", request)
+        } else {
+            build(
+                HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다.", request,
+                listOf(ErrorResponse.FieldError(field, "값이 없거나 형식이 올바르지 않습니다."))
+            )
+        }
+    }
+
+    /** 경로·쿼리 파라미터 타입 불일치 (예: /cases/abc, ?status=NOPE) */
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
+    fun handleTypeMismatch(e: MethodArgumentTypeMismatchException, request: HttpServletRequest) =
+        build(
+            HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다.", request,
+            listOf(ErrorResponse.FieldError(e.name, "형식이 올바르지 않습니다."))
+        )
+
+    /** 필수 쿼리 파라미터 누락 */
+    @ExceptionHandler(MissingServletRequestParameterException::class)
+    fun handleMissingParam(e: MissingServletRequestParameterException, request: HttpServletRequest) =
+        build(
+            HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다.", request,
+            listOf(ErrorResponse.FieldError(e.parameterName, "필수 값입니다."))
         )
 
     /** 인증 실패 */
