@@ -167,6 +167,19 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 | POST | `/api/v1/diagnosis/sessions/{id}/answers` | 필요 |
 | PATCH | `/api/v1/diagnosis/sessions/{id}/complete` | 필요 |
 | GET | `/api/v1/diagnosis/sessions/{id}/result` | 필요 |
+| POST | `/api/v1/cases` | 필요 |
+| GET | `/api/v1/cases` | 필요 |
+| GET | `/api/v1/cases/{id}` | 필요 |
+| PATCH | `/api/v1/cases/{id}` | 필요 |
+| PATCH | `/api/v1/cases/{id}/status` | 필요 |
+| GET | `/api/v1/cases/{id}/timeline` | 필요 |
+| POST | `/api/v1/cases/{id}/timeline` | 필요 |
+| PATCH | `/api/v1/cases/{id}/timeline/{timelineId}` | 필요 |
+| GET | `/api/v1/cases/{id}/todos` | 필요 |
+| POST | `/api/v1/cases/{id}/todos` | 필요 |
+| PATCH | `/api/v1/cases/{id}/todos/{todoId}` | 필요 |
+| PATCH | `/api/v1/cases/{id}/todos/{todoId}/status` | 필요 |
+| DELETE | `/api/v1/cases/{id}/todos/{todoId}` | 필요 |
 | GET | `/api/v1/hospitals` | 불필요 |
 | GET | `/api/v1/hospitals/{id}` | 불필요 |
 
@@ -191,6 +204,29 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 | `lat`, `lng` | 현재 위치 (있으면 거리순 정렬) | — |
 | `radiusKm` | 검색 반경 (km) | 5.0 |
 | `page`, `size` | 페이지네이션 | 0, 20 |
+
+## 케이스 (산재 사건)
+
+케이스 코어 13개 구현 완료. 서류·휴업급여·지사·병원연결은 아직이다.
+
+상태값은 전부 `CaseEnums.kt` 한 파일에 모여 있다. 엔티티에는 `@Enumerated(STRING)` 으로
+문자열 저장되므로 컬럼 타입 변경 없이 값을 늘릴 수 있다.
+
+| enum | 값 |
+|---|---|
+| `AccidentType` | `ACCIDENT`(업무상 사고) · `DISEASE`(업무상 질병) · `COMMUTE`(출퇴근 재해) |
+| `CaseStatus` | `DRAFT` → `PREPARING` → `SUBMITTED` → `UNDER_REVIEW` → `APPROVED`/`REJECTED` → `IN_TREATMENT` → `CLOSED` |
+| `TimelineStepType` | `DIAGNOSIS` · `DOCUMENT_PREP` · `APPLICATION` · `REVIEW` · `DECISION` · `TREATMENT` · `BENEFIT` · `CLOSED` · `ETC` |
+| `TimelineStepStatus` | `PENDING` · `IN_PROGRESS` · `DONE` · `SKIPPED` |
+| `TodoPriority` | `HIGH` · `MEDIUM` · `LOW` |
+| `TodoStatus` | `TODO` · `IN_PROGRESS` · `DONE` |
+
+- **모든 조회·수정이 본인 케이스로 제한된다.** 남의 케이스 id 를 넣으면 403 이 아니라
+  **404 "케이스를 찾을 수 없습니다"** 로 응답해 존재 여부가 드러나지 않는다
+- 하위 자원(타임라인·할 일)도 경로의 케이스에 속하는지 함께 확인한다
+- 케이스 생성 시 `diagnosisSessionId` 를 주면 자가진단에서 이어 만들 수 있다. 본인 세션만 가능
+- 상태 변경은 `PATCH /cases/{id}/status` 로 분리했다. 일반 수정에서는 바뀌지 않는다
+- 타임라인 `sortOrder` 를 생략하면 기존 항목 뒤에 붙는다
 
 ## 병원 데이터
 - 출처: 근로복지공단 산재보험 지정의료기관 현황 (2024.12.31 기준)
@@ -221,6 +257,7 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - [ ] 공용 개발 DB 자동 백업
 - [ ] 병원 좌표 지오코딩 (Kakao API)
 - [x] CI/CD (main → VM 자동 배포)
-- [ ] 케이스(사고) 관련 API
+- [x] 케이스 코어 API (CRUD · 타임라인 · 할 일)
+- [ ] 케이스 서류 · 휴업급여 · 지사 · 병원연결 API
 - [x] JWT 서명 키 설정값 분리
 - [ ] 위 "알려진 이슈" 정리
