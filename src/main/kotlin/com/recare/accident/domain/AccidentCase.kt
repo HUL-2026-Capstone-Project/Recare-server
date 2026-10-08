@@ -31,8 +31,9 @@ class AccidentCase(
     @Column(nullable = false)
     var accidentDate: LocalDate = LocalDate.now(),
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
-    var accidentType: String = "",
+    var accidentType: AccidentType = AccidentType.ACCIDENT,
 
     @Column(length = 255)
     var incidentPlace: String? = null,
@@ -40,8 +41,9 @@ class AccidentCase(
     @Column(length = 100)
     var jobType: String? = null,
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
-    var status: String = "",
+    var status: CaseStatus = CaseStatus.DRAFT,
 
     var treatmentStartDate: LocalDate? = null,
 

@@ -16,11 +16,13 @@ class CaseTimeline(
     @JoinColumn(name = "case_id", nullable = false)
     val accidentCase: AccidentCase,
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
-    var stepType: String = "",
+    var stepType: TimelineStepType = TimelineStepType.ETC,
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
-    var stepStatus: String = "",
+    var stepStatus: TimelineStepStatus = TimelineStepStatus.PENDING,
 
     @Column(nullable = false, length = 100)
     var title: String = "",

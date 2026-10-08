@@ -133,7 +133,7 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - Swagger UI: `http://localhost:8080/swagger-ui.html` (운영: `https://recare.hwangs.site/swagger-ui.html`)
   - 로그인 응답의 `accessToken` 을 **Authorize** 버튼에 넣으면 인증 API 를 바로 호출할 수 있다
     (`Bearer ` 접두사는 붙이지 않는다). 새로고침해도 유지된다
-  - 태그: Auth / User / Diagnosis / Hospital. 공개 엔드포인트는 자물쇠가 표시되지 않는다
+  - 태그: Auth / User / Diagnosis / Case / Benefit / Hospital. 공개 엔드포인트는 자물쇠가 표시되지 않는다
   - `springdoc.paths-to-match: /api/v1/**` 로 내부 경로는 문서에서 제외
 
 ## 구현된 API
@@ -167,6 +167,24 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 | POST | `/api/v1/diagnosis/sessions/{id}/answers` | 필요 |
 | PATCH | `/api/v1/diagnosis/sessions/{id}/complete` | 필요 |
 | GET | `/api/v1/diagnosis/sessions/{id}/result` | 필요 |
+| POST | `/api/v1/cases` | 필요 |
+| GET | `/api/v1/cases` | 필요 |
+| GET | `/api/v1/cases/{id}` | 필요 |
+| PATCH | `/api/v1/cases/{id}` | 필요 |
+| PATCH | `/api/v1/cases/{id}/status` | 필요 |
+| GET | `/api/v1/cases/{id}/timeline` | 필요 |
+| POST | `/api/v1/cases/{id}/timeline` | 필요 |
+| PATCH | `/api/v1/cases/{id}/timeline/{timelineId}` | 필요 |
+| GET | `/api/v1/cases/{id}/todos` | 필요 |
+| POST | `/api/v1/cases/{id}/todos` | 필요 |
+| PATCH | `/api/v1/cases/{id}/todos/{todoId}` | 필요 |
+| PATCH | `/api/v1/cases/{id}/todos/{todoId}/status` | 필요 |
+| DELETE | `/api/v1/cases/{id}/todos/{todoId}` | 필요 |
+| GET | `/api/v1/cases/{id}/benefit` | 필요 |
+| POST | `/api/v1/cases/{id}/benefit` | 필요 |
+| PATCH | `/api/v1/cases/{id}/benefit` | 필요 |
+| POST | `/api/v1/cases/{id}/benefit/calculate` | 필요 |
+| GET | `/api/v1/cases/{id}/benefit/histories` | 필요 |
 | GET | `/api/v1/hospitals` | 불필요 |
 | GET | `/api/v1/hospitals/{id}` | 불필요 |
 
@@ -191,6 +209,57 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 | `lat`, `lng` | 현재 위치 (있으면 거리순 정렬) | — |
 | `radiusKm` | 검색 반경 (km) | 5.0 |
 | `page`, `size` | 페이지네이션 | 0, 20 |
+
+## 케이스 (산재 사건)
+
+케이스 코어 13개 + 휴업급여 5개 구현 완료. 서류·지사·병원연결은 아직이다.
+
+상태값은 전부 `CaseEnums.kt` 한 파일에 모여 있다. 엔티티에는 `@Enumerated(STRING)` 으로
+문자열 저장되므로 컬럼 타입 변경 없이 값을 늘릴 수 있다.
+
+| enum | 값 |
+|---|---|
+| `AccidentType` | `ACCIDENT`(업무상 사고) · `DISEASE`(업무상 질병) · `COMMUTE`(출퇴근 재해) |
+| `CaseStatus` | `DRAFT` → `PREPARING` → `SUBMITTED` → `UNDER_REVIEW` → `APPROVED`/`REJECTED` → `IN_TREATMENT` → `CLOSED` |
+| `TimelineStepType` | `DIAGNOSIS` · `DOCUMENT_PREP` · `APPLICATION` · `REVIEW` · `DECISION` · `TREATMENT` · `BENEFIT` · `CLOSED` · `ETC` |
+| `TimelineStepStatus` | `PENDING` · `IN_PROGRESS` · `DONE` · `SKIPPED` |
+| `TodoPriority` | `HIGH` · `MEDIUM` · `LOW` |
+| `TodoStatus` | `TODO` · `IN_PROGRESS` · `DONE` |
+
+- **모든 조회·수정이 본인 케이스로 제한된다.** 남의 케이스 id 를 넣으면 403 이 아니라
+  **404 "케이스를 찾을 수 없습니다"** 로 응답해 존재 여부가 드러나지 않는다
+- 하위 자원(타임라인·할 일)도 경로의 케이스에 속하는지 함께 확인한다
+- 케이스 생성 시 `diagnosisSessionId` 를 주면 자가진단에서 이어 만들 수 있다. 본인 세션만 가능
+- 상태 변경은 `PATCH /cases/{id}/status` 로 분리했다. 일반 수정에서는 바뀌지 않는다
+- 타임라인 `sortOrder` 를 생략하면 기존 항목 뒤에 붙는다
+
+## 휴업급여
+
+**원칙: 항상 법정 최소 예상액으로 고지한다.** 판단이 갈리는 지점은 전부 적게 나오는 쪽을 택했다.
+산식은 `accident/benefit/TemporaryDisabilityCalculator.kt` (순수 클래스, 단위 테스트 21개).
+근거 조문·고시값 확인 기록은 각 `Rule` enum 의 `basis` 에 있다.
+
+| 규칙 | 근거 | 내용 |
+|---|---|---|
+| 평균임금 | 법 제5조, 시행령 제23·24조 | 상용: 재해 전 3개월 임금총액 ÷ 그 기간 일수 / 일용: 일당 × 통상근로계수(0.73) |
+| 기본 | 법 제52조 | 평균임금 × 70%. **요양 3일 이하면 0원** (4일 이상이면 첫날부터 지급) |
+| 상한 | 법 제36조⑦ | 최고보상기준 초과 불가. 최저보상기준은 휴업급여 하한이 **아니다** |
+| 저소득 | 법 제54조① | 70% 가 최저보상기준×80% 이하면 평균임금×90%. 그 90% 가 최저보상기준×80% 를 넘으면 최저보상기준×80% (단서) |
+| 최저임금 | 법 제54조② | 위 본문 결과가 최저임금×8 미만이면 최저임금×8 (단서 구간에는 적용 안 됨) |
+| 부분휴업 | 법 제53조 | (평균임금 − 그날 번 임금) × 80% |
+| 고령자 | 법 제55조, 별표 1 | 61세부터 단계 감액. 61세 이후 재해는 요양 시작 2년간 유예 (시행령 제51조) |
+
+- `wageInputType`: `REGULAR`(상용) · `DAILY`(일용) · `MULTIPLE_PART_TIME`(복수사업, 합산 총액 입력)
+- **제외일은 법정 공제가 아니라 사용자가 직접 빼는 날**(단기 알바 등). 날짜(`excludedDates`)로 빼거나
+  개수(`excludedDayCount`)로 뺄 수 있고, 개수로 빼면 금액이 큰 날부터 빠진다(보수적)
+- 연도별 고시값은 DB `benefit_standards` 에 둔다. 앱 기동 시 `BenefitStandardSeeder` 가 **없는 연도만** 넣는다
+  - 매년 고시가 나오면 시더에 한 줄 추가 (또는 DB 에 직접 INSERT). 값이 없는 연도는 직전 연도 값으로
+    계산하고 응답 `warnings` 에 표시한다
+  - 2027년은 최저임금(10,700)만 고시됨. 최고·최저보상기준은 고시 후 추가해야 한다
+- 고령자 유예 기산점은 케이스의 `treatmentStartDate`. 없으면 재해일로 본다(보수적)
+- `POST /benefit/calculate` 는 본문을 보내면 입력값을 먼저 반영(없으면 생성)한 뒤 계산한다.
+  화면의 "예상 수령액 확인" 버튼 하나로 처리하라는 용도. 매 계산이 이력에 남는다
+- 범위 밖(반영 안 함): 평균임금 증감(제36조⑥), 재요양(제56조), 노무제공자 특례
 
 ## 병원 데이터
 - 출처: 근로복지공단 산재보험 지정의료기관 현황 (2024.12.31 기준)
@@ -221,6 +290,8 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - [ ] 공용 개발 DB 자동 백업
 - [ ] 병원 좌표 지오코딩 (Kakao API)
 - [x] CI/CD (main → VM 자동 배포)
-- [ ] 케이스(사고) 관련 API
+- [x] 케이스 코어 API (CRUD · 타임라인 · 할 일)
+- [x] 휴업급여 계산 API
+- [ ] 케이스 서류 · 지사 · 병원연결 API
 - [x] JWT 서명 키 설정값 분리
 - [ ] 위 "알려진 이슈" 정리

@@ -22,13 +22,15 @@ class CaseTodo(
     @Column(length = 255)
     var description: String? = null,
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    var priority: String = "",
+    var priority: TodoPriority = TodoPriority.MEDIUM,
 
     var dueDate: LocalDate? = null,
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    var status: String = "",
+    var status: TodoStatus = TodoStatus.TODO,
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "linked_document_id")
