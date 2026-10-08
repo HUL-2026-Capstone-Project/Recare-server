@@ -21,7 +21,8 @@ class CaseService(
     private val timelineRepository: CaseTimelineRepository,
     private val todoRepository: CaseTodoRepository,
     private val userRepository: UserRepository,
-    private val diagnosisSessionRepository: DiagnosisSessionRepository
+    private val diagnosisSessionRepository: DiagnosisSessionRepository,
+    private val caseAccess: CaseAccess
 ) {
 
     // ---------- 케이스 ----------
@@ -202,17 +203,7 @@ class CaseService(
 
     // ---------- 내부 ----------
 
-    /**
-     * 본인 케이스인지 확인하고 돌려준다.
-     * 남의 케이스 id 를 넣어도 "찾을 수 없음" 으로 응답해 존재 여부가 드러나지 않게 한다.
-     */
-    private fun ownedCase(userId: Long, caseId: Long): AccidentCase {
-        val case = caseRepository.findById(caseId).orElse(null)
-        if (case == null || case.user.id != userId) {
-            throw NoSuchElementException("케이스를 찾을 수 없습니다. id=$caseId")
-        }
-        return case
-    }
+    private fun ownedCase(userId: Long, caseId: Long): AccidentCase = caseAccess.owned(userId, caseId)
 
     private fun ownedTodo(userId: Long, caseId: Long, todoId: Long): CaseTodo {
         ownedCase(userId, caseId)
