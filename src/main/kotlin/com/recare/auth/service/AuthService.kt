@@ -28,7 +28,8 @@ class AuthService(
     private val userSessionRepository: UserSessionRepository,
     private val passwordEncoder: PasswordEncoder,
     private val jwtTokenProvider: JwtTokenProvider,
-    private val verificationCodeRepository: VerificationCodeRepository
+    private val verificationCodeRepository: VerificationCodeRepository,
+    private val smsVerificationService: SmsVerificationService
 ) {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -121,9 +122,8 @@ class AuthService(
 
     // ---------- 본인인증 ----------
 
-    @Transactional
     fun sendVerificationCode(request: VerifySendRequest) =
-        issueCode(PhoneNumber.normalize(request.phone), VerificationType.PHONE, request.purpose)
+        smsVerificationService.send(request.phone, request.purpose)
 
     @Transactional
     fun checkVerificationCode(request: VerifyCheckRequest): VerifyCheckResponse {
@@ -227,7 +227,7 @@ class AuthService(
             )
         )
 
-        // MVP mock: 실제 SMS/메일 발송 대신 서버 로그 출력
+        // 이메일 MVP mock은 기존 동작 유지. SMS는 SmsVerificationService에서 처리한다.
         log.info("[인증번호] type={} purpose={} target={} code={}", type, purpose, target, code)
     }
 

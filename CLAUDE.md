@@ -118,7 +118,8 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
     - 키 생성: `openssl rand -base64 48` · 키를 바꾸면 전체 재로그인 필요
   - 유효기간도 설정값이다 (`jwt.*-validity-seconds`)
 - 본인인증 코드는 대상(`target`) + 종류(PHONE/EMAIL) + 목적(SIGNUP/FIND_ID/RESET_PASSWORD)으로 구분
-  - SMS·메일 발송은 MVP mock. 서버 로그에 `[인증번호] type=.. purpose=.. target=.. code=..` 로 출력된다
+  - SMS는 SENS 사용. 기본 비활성(503). 설정·테스트·남은 제약은 `docs/sms-sens.md` 참조
+  - 이메일은 기존 MVP mock 유지. 이메일 인증번호 로그도 이번 SMS 작업 범위 밖이다
 - 공개 엔드포인트: `auth/signup`, `auth/signin`, `auth/check-id`, `auth/token/refresh`,
   `auth/verify/**`, `auth/email/verify/**`, `auth/find-id/**`, `auth/password/reset**`,
   `GET /api/v1/hospitals/**`, Swagger

@@ -41,3 +41,6 @@ out/
 
 ### 로컬 전용 비밀값 ###
 .kakao-key
+.env
+.env.*
+!.env.example

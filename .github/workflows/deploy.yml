@@ -8,6 +8,8 @@
 #   DB_PASSWORD      VM ~/recare/.env 의 MYSQL_PASSWORD
 #   JWT_SECRET_KEY   JWT 서명 키 (openssl rand -base64 48)
 #                    미설정 시 운영 앱이 기동되지 않는다
+# 선택 Secrets (계정 인증 전에는 미설정, SMS 기본 비활성):
+#   SENS_SMS_ENABLED / SENS_SERVICE_ID / NCP_ACCESS_KEY / NCP_SECRET_KEY / SENS_SENDER_NUMBER
 #
 # 이 VM 에는 다른 팀 서비스(api.hwangs.site)가 함께 떠 있다.
 # compose 프로젝트명을 반드시 명시하고 --remove-orphans 는 쓰지 않는다.
@@ -85,16 +87,28 @@ jobs:
             -e "ssh -i ~/.ssh/deploy.key" \
             ./ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/recare-be/"
 
+      - name: 배포 환경변수 전달
+        env:
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+          SENS_SMS_ENABLED: ${{ secrets.SENS_SMS_ENABLED }}
+          SENS_SERVICE_ID: ${{ secrets.SENS_SERVICE_ID }}
+          NCP_ACCESS_KEY: ${{ secrets.NCP_ACCESS_KEY }}
+          NCP_SECRET_KEY: ${{ secrets.NCP_SECRET_KEY }}
+          SENS_SENDER_NUMBER: ${{ secrets.SENS_SENDER_NUMBER }}
+        run: |
+          # Secret을 셸 소스에 직접 치환하지 않고 환경변수에서 파일로 전달한다.
+          trap 'rm -f "$RUNNER_TEMP/recare-deploy.env"' EXIT
+          python3 scripts/write-deploy-env.py "$RUNNER_TEMP/recare-deploy.env"
+          scp -q -i ~/.ssh/deploy.key "$RUNNER_TEMP/recare-deploy.env" \
+            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:~/recare-be/.env"
+
       - name: 빌드 및 기동
         run: |
           ssh -i ~/.ssh/deploy.key "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" bash -s <<'REMOTE'
           set -e
           cd ~/recare-be
-          cat > .env <<ENV
-          DB_USERNAME=${{ secrets.DB_USERNAME }}
-          DB_PASSWORD=${{ secrets.DB_PASSWORD }}
-          JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }}
-          ENV
           chmod 600 .env
           # 프로젝트명 명시. --remove-orphans 금지.
           sudo docker compose -p recare-be -f deploy/docker-compose.yml --env-file .env up -d --build
