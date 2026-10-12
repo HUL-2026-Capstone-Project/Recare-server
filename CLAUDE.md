@@ -119,7 +119,7 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
   - 유효기간도 설정값이다 (`jwt.*-validity-seconds`)
   - 토큰마다 `jti`(UUID)를 넣는다. 없으면 같은 초에 두 번 로그인할 때 refreshToken 이 똑같아져 재발급이 500 으로 깨진다
 - 본인인증 코드는 대상(`target`) + 종류(PHONE/EMAIL) + 목적(SIGNUP/FIND_ID/RESET_PASSWORD)으로 구분
-  - SMS는 SENS 사용. 기본 비활성(503). 설정·테스트·남은 제약은 `docs/sms-sens.md` 참조
+  - SMS는 SOLAPI 사용. 기본 비활성(503). 설정·테스트·남은 제약은 `docs/sms-solapi.md` 참조
   - 이메일은 기존 MVP mock 유지. 이메일 인증번호 로그도 이번 SMS 작업 범위 밖이다
 - 공개 엔드포인트: `auth/signup`, `auth/signin`, `auth/check-id`, `auth/token/refresh`,
   `auth/verify/**`, `auth/email/verify/**`, `auth/find-id/**`, `auth/password/reset**`,

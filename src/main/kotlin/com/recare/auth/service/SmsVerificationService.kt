@@ -60,7 +60,7 @@ class SmsVerificationService(
                     ))
                     val accepted = sender.send(phone, code)
                     // 개인정보/코드/키/공급자 본문은 출력하지 않는다. DB 커밋 성공 또는 수신 완료를 뜻하지 않는다.
-                    log.info("SENS request accepted: requestId={}", accepted.requestId)
+                    log.info("SMS provider accepted: requestId={}", accepted.requestId)
                 }
             } catch (_: DataAccessException) {
                 throw SmsDeliveryException(SmsFailureReason.PERSISTENCE)

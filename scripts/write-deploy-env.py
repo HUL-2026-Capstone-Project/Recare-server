@@ -6,7 +6,7 @@ import sys
 
 NAMES = (
     "DB_USERNAME", "DB_PASSWORD", "JWT_SECRET_KEY",
-    "SENS_SMS_ENABLED", "SENS_SERVICE_ID", "NCP_ACCESS_KEY", "NCP_SECRET_KEY", "SENS_SENDER_NUMBER",
+    "SOLAPI_SMS_ENABLED", "SOLAPI_API_KEY", "SOLAPI_API_SECRET", "SOLAPI_SENDER_NUMBER",
 )
 
 
@@ -14,7 +14,7 @@ def main():
     lines = []
     for name in NAMES:
         value = os.environ.get(name, "")
-        if name == "SENS_SMS_ENABLED":
+        if name == "SOLAPI_SMS_ENABLED":
             value = value or "false"
         if any(char in value for char in "\r\n\x00"):
             raise SystemExit(f"{name} must be a single-line value")

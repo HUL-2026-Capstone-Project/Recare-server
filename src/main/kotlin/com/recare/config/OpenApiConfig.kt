@@ -32,8 +32,8 @@ class OpenApiConfig {
                     2. `POST /auth/verify/send` (purpose=SIGNUP) → `POST /auth/verify/check`
                     3. `POST /auth/signup`
 
-                    SMS·메일 발송은 아직 mock 입니다. 인증번호는 **서버 로그**에
-                    `[인증번호] type=.. purpose=.. target=.. code=..` 형태로 출력됩니다.
+                    휴대폰 인증번호는 SOLAPI로 발송합니다. 이메일 발송은 아직 mock 이며,
+                    이메일 인증번호는 서버 로그에 출력됩니다.
 
                     ### 에러 응답
                     모든 에러는 아래 형태로 통일돼 있습니다.
