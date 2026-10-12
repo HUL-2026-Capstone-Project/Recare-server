@@ -6,6 +6,7 @@ import io.jsonwebtoken.security.Keys
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.stereotype.Component
 import java.util.Date
+import java.util.UUID
 import javax.crypto.SecretKey
 
 /** 토큰 용도. 용도가 다른 토큰이 서로 통용되지 않도록 typ 클레임으로 구분한다. */
@@ -45,6 +46,9 @@ class JwtTokenProvider(
     private fun create(userId: Long, type: TokenType, validity: Long): String {
         val now = Date()
         return Jwts.builder()
+            // jti 가 없으면 같은 사용자·같은 초에 발급한 토큰이 글자 하나 다르지 않게 똑같아져
+            // user_sessions 에 같은 refreshToken 이 두 줄 생기고 재발급이 실패한다
+            .setId(UUID.randomUUID().toString())
             .setSubject(userId.toString())
             .claim(TYPE_CLAIM, type.name)
             .setIssuedAt(now)

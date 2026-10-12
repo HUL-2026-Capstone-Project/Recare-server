@@ -19,7 +19,8 @@ import java.time.LocalDateTime
 class UserService(
     private val userRepository: UserRepository,
     private val pushTokenRepository: PushTokenRepository,
-    private val termsAgreementRepository: TermsAgreementRepository
+    private val termsAgreementRepository: TermsAgreementRepository,
+    private val userWithdrawalService: UserWithdrawalService
 ) {
 
     @Transactional(readOnly = true)
@@ -44,14 +45,11 @@ class UserService(
         return UserResponse.from(user)
     }
 
+    /** 회원 탈퇴. 케이스·진단·세션까지 전부 지운다. 상세는 [UserWithdrawalService]. */
     @Transactional
     fun deleteUser(userId: Long) {
-        val user = getUser(userId)
-
-        pushTokenRepository.deleteAllByUserId(userId)
-        termsAgreementRepository.deleteAllByUserId(userId)
-
-        userRepository.delete(user)
+        getUser(userId)
+        userWithdrawalService.withdraw(userId)
     }
 
     @Transactional
@@ -92,7 +90,7 @@ class UserService(
 
         val agreement = TermsAgreement(
             user = user,
-            termsType = request.termsType,
+            termsType = request.termsType.name,
             termsVersion = request.termsVersion,
             agreedAt = LocalDateTime.now()
         )

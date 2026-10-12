@@ -11,7 +11,10 @@ import com.recare.auth.repository.UserSessionRepository
 import com.recare.auth.repository.VerificationCodeRepository
 import com.recare.common.PhoneNumber
 import com.recare.common.exception.UnauthorizedException
+import com.recare.user.domain.TermsAgreement
+import com.recare.user.domain.TermsType
 import com.recare.user.domain.User
+import com.recare.user.repository.TermsAgreementRepository
 import com.recare.user.repository.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -29,7 +32,8 @@ class AuthService(
     private val passwordEncoder: PasswordEncoder,
     private val jwtTokenProvider: JwtTokenProvider,
     private val verificationCodeRepository: VerificationCodeRepository,
-    private val smsVerificationService: SmsVerificationService
+    private val smsVerificationService: SmsVerificationService,
+    private val termsAgreementRepository: TermsAgreementRepository
 ) {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -46,6 +50,12 @@ class AuthService(
     fun signUp(request: SignUpRequest): AuthResponse {
         if (userRepository.existsByLoginId(request.loginId)) {
             throw IllegalArgumentException("이미 사용 중인 아이디입니다.")
+        }
+
+        val agreements = request.termsAgreements.associateBy { it.termsType }
+        val missing = TermsType.REQUIRED.filter { it !in agreements }
+        if (missing.isNotEmpty()) {
+            throw IllegalArgumentException("필수 약관에 동의해주세요: ${missing.joinToString { it.title }}")
         }
 
         val phone = PhoneNumber.normalize(request.phone)
@@ -65,6 +75,10 @@ class AuthService(
         )
 
         val savedUser = userRepository.save(user)
+        // 가입과 동의 저장을 한 트랜잭션으로 묶어, 동의 기록 없는 계정이 생기지 않게 한다
+        termsAgreementRepository.saveAll(agreements.values.map {
+            TermsAgreement(user = savedUser, termsType = it.termsType.name, termsVersion = it.termsVersion)
+        })
         return issueTokens(savedUser.id)
     }
 

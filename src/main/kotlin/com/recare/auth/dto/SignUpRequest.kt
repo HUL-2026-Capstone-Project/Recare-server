@@ -1,6 +1,8 @@
 package com.recare.auth.dto
 
 import com.recare.common.PhoneNumber
+import com.recare.user.dto.TermsAgreementRequest
+import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 
@@ -40,5 +42,12 @@ data class SignUpRequest(
     @field:NotBlank
     val address: String,
 
-    val email: String? = null
+    val email: String? = null,
+
+    /**
+     * 동의한 약관 목록. 필수 약관(SERVICE, PRIVACY)이 빠지면 가입되지 않는다.
+     * 선택 약관(MARKETING)은 동의한 경우에만 넣는다.
+     */
+    @field:Valid
+    val termsAgreements: List<TermsAgreementRequest> = emptyList()
 )
