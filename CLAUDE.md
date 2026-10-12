@@ -117,6 +117,7 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
     - `prod`: `JWT_SECRET_KEY` 환경변수 **필수**. 없거나 32바이트 미만이면 기동 중단
     - 키 생성: `openssl rand -base64 48` · 키를 바꾸면 전체 재로그인 필요
   - 유효기간도 설정값이다 (`jwt.*-validity-seconds`)
+  - 토큰마다 `jti`(UUID)를 넣는다. 없으면 같은 초에 두 번 로그인할 때 refreshToken 이 똑같아져 재발급이 500 으로 깨진다
 - 본인인증 코드는 대상(`target`) + 종류(PHONE/EMAIL) + 목적(SIGNUP/FIND_ID/RESET_PASSWORD)으로 구분
   - SMS는 SENS 사용. 기본 비활성(503). 설정·테스트·남은 제약은 `docs/sms-sens.md` 참조
   - 이메일은 기존 MVP mock 유지. 이메일 인증번호 로그도 이번 SMS 작업 범위 밖이다
@@ -192,7 +193,15 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 ### 회원가입 흐름
 1. `GET /auth/check-id?loginId=` 로 아이디 중복 확인
 2. `POST /auth/verify/send` (purpose=SIGNUP) → `POST /auth/verify/check` 로 휴대폰 인증
-3. `POST /auth/signup` — `name, loginId, password, residentFront(6자리), residentGenderDigit(1자리), carrier, phone, address, email?`
+3. `POST /auth/signup` — `name, loginId, password, residentFront(6자리), residentGenderDigit(1자리), carrier, phone, address, email?, termsAgreements`
+   - `termsAgreements: [{termsType, termsVersion}]` — 필수 약관(`SERVICE`, `PRIVACY`)이 빠지면 400. 가입과 같은 트랜잭션에 저장된다
+
+### 약관 · 회원 탈퇴
+- 약관 종류는 `TermsType` enum: `SERVICE`(필수) · `PRIVACY`(필수) · `MARKETING`(선택). 앱의 `constants/terms.ts` 와 맞춘다
+  - `POST /users/terms` 는 가입 **이후** 추가 동의(새 버전 재동의, 마케팅 추가 동의)용. 동의 철회는 아직 없다
+- `PATCH /users/deleteuser` — 본문 없음. 사용자와 그 데이터(케이스 전체·진단·세션·FCM·약관)를 **전부 삭제**한다 (`UserWithdrawalService`)
+  - users·accident_cases·diagnosis_sessions 를 참조하는 테이블을 새로 만들면 `UserWithdrawalService` 에도 추가할 것. 빠지면 외래키 오류로 탈퇴가 실패한다
+  - 탈퇴 즉시 access/refresh 토큰 모두 401. 같은 아이디·휴대폰으로 재가입 가능
 
 ### 아이디 찾기 / 비밀번호 재설정
 - 아이디 찾기: `verify/send`(purpose=FIND_ID) → `find-id/phone` 또는 `email/verify/send` → `find-id/email`
