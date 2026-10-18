@@ -22,7 +22,7 @@ class SensHttpConfigTest {
 
     @Test
     fun `enabled setting binds credentials and durations without contacting SENS`() {
-        runner.withPropertyValues("recare.sms.enabled=true", "recare.sms.sens.service-id=ncp:sms:kr:123:test",
+        runner.withPropertyValues("recare.sms.enabled=true", "recare.sms.provider=SENS", "recare.sms.sens.service-id=ncp:sms:kr:123:test",
             "recare.sms.sens.access-key=test-access", "recare.sms.sens.secret-key=test-secret",
             "recare.sms.sens.from=0212345678", "recare.sms.sens.connect-timeout=3s", "recare.sms.sens.read-timeout=5s"
         ).run { context ->
@@ -32,6 +32,18 @@ class SensHttpConfigTest {
             assertEquals(Duration.ofSeconds(3), properties.sens.connectTimeout)
             assertEquals(Duration.ofSeconds(5), properties.sens.readTimeout)
             assertFalse(properties.sens.toString().contains("test-secret"))
+        }
+    }
+
+    @Test
+    fun `solapi provider binds credentials without contacting SOLAPI`() {
+        runner.withPropertyValues("recare.sms.enabled=true", "recare.sms.provider=SOLAPI",
+            "recare.sms.solapi.api-key=test-key", "recare.sms.solapi.api-secret=test-secret",
+            "recare.sms.solapi.from=0212345678"
+        ).run { context ->
+            assertNull(context.startupFailure)
+            assertIs<SolapiSmsSender>(context.getBean(SmsSender::class.java))
+            assertFalse(context.getBean(SmsProperties::class.java).solapi.toString().contains("test-secret"))
         }
     }
 

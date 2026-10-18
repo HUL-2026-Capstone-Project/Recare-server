@@ -23,7 +23,15 @@ server:
 # 계정 인증 완료 전에는 비활성. 비활성 요청은 503이며 코드를 저장/출력하지 않는다.
 recare:
   sms:
-    enabled: ${SENS_SMS_ENABLED:false}
+    # SMS_ENABLED 가 없으면 예전 이름(SENS_SMS_ENABLED)을 본다. 기본은 꺼짐(인증번호 발송 503)
+    enabled: ${SMS_ENABLED:${SENS_SMS_ENABLED:false}}
+    provider: ${SMS_PROVIDER:SOLAPI}
+    solapi:
+      api-key: ${SOLAPI_API_KEY:}
+      api-secret: ${SOLAPI_API_SECRET:}
+      from: ${SOLAPI_SENDER_NUMBER:}
+      connect-timeout: 3s
+      read-timeout: 5s
     sens:
       service-id: ${SENS_SERVICE_ID:}
       access-key: ${NCP_ACCESS_KEY:}

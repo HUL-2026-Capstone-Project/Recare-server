@@ -8,6 +8,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.web.client.RestClient
 import java.net.http.HttpClient
 import java.time.Clock
+import java.time.Duration
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(SmsProperties::class)
@@ -18,15 +19,27 @@ class SensHttpConfig {
     @Bean
     fun smsSender(properties: SmsProperties, @Qualifier("smsClock") clock: Clock): SmsSender {
         if (!properties.enabled) return DisabledSmsSender()
-        properties.sens.validate()
-        return SensSmsSender(RestClient.builder().requestFactory(requestFactory(properties.sens)).build(), properties.sens, clock)
+        return when (properties.provider) {
+            SmsProperties.Provider.SENS -> {
+                properties.sens.validate()
+                SensSmsSender(RestClient.builder().requestFactory(requestFactory(properties.sens)).build(), properties.sens, clock)
+            }
+            SmsProperties.Provider.SOLAPI -> {
+                properties.solapi.validate()
+                val factory = requestFactory(properties.solapi.connectTimeout, properties.solapi.readTimeout)
+                SolapiSmsSender(RestClient.builder().requestFactory(factory).build(), properties.solapi, clock)
+            }
+        }
     }
 
-    internal fun requestFactory(properties: SmsProperties.Sens): JdkClientHttpRequestFactory {
+    internal fun requestFactory(properties: SmsProperties.Sens): JdkClientHttpRequestFactory =
+        requestFactory(properties.connectTimeout, properties.readTimeout)
+
+    internal fun requestFactory(connectTimeout: Duration, readTimeout: Duration): JdkClientHttpRequestFactory {
         val client = HttpClient.newBuilder()
-            .connectTimeout(properties.connectTimeout)
+            .connectTimeout(connectTimeout)
             .followRedirects(HttpClient.Redirect.NEVER)
             .build()
-        return JdkClientHttpRequestFactory(client).apply { setReadTimeout(properties.readTimeout) }
+        return JdkClientHttpRequestFactory(client).apply { setReadTimeout(readTimeout) }
     }
 }

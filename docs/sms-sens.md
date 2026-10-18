@@ -1,5 +1,8 @@
 # SENS SMS 인증번호 발송
 
+> 2026-10-18: SOLAPI 공급자가 추가되어 기본 공급자는 `SOLAPI` 다. SENS 를 쓰려면 `SMS_PROVIDER=SENS`.
+> 발송 제한·트랜잭션·로그 비노출 원칙은 두 공급자가 같다 (`SolapiSmsSender`).
+
 ## 구현 범위
 
 - Kotlin 2.1.21 / Spring Boot 4.0.6 / Java 17에 맞춘 `RestClient`와 JDK HTTP client.

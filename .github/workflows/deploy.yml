@@ -8,8 +8,11 @@
 #   DB_PASSWORD      VM ~/recare/.env 의 MYSQL_PASSWORD
 #   JWT_SECRET_KEY   JWT 서명 키 (openssl rand -base64 48)
 #                    미설정 시 운영 앱이 기동되지 않는다
-# 선택 Secrets (계정 인증 전에는 미설정, SMS 기본 비활성):
-#   SENS_SMS_ENABLED / SENS_SERVICE_ID / NCP_ACCESS_KEY / NCP_SECRET_KEY / SENS_SENDER_NUMBER
+# 선택 Secrets (미설정이면 SMS 비활성 → 인증번호 발송 503):
+#   SMS_ENABLED(true) / SMS_PROVIDER(SOLAPI 기본, SENS 가능)
+#   SOLAPI_API_KEY / SOLAPI_API_SECRET / SOLAPI_SENDER_NUMBER
+#   SENS 를 쓸 때: SENS_SERVICE_ID / NCP_ACCESS_KEY / NCP_SECRET_KEY / SENS_SENDER_NUMBER
+#   (SENS_SMS_ENABLED 는 예전 이름. SMS_ENABLED 가 없을 때만 본다)
 #
 # 이 VM 에는 다른 팀 서비스(api.hwangs.site)가 함께 떠 있다.
 # compose 프로젝트명을 반드시 명시하고 --remove-orphans 는 쓰지 않는다.
@@ -97,6 +100,11 @@ jobs:
           NCP_ACCESS_KEY: ${{ secrets.NCP_ACCESS_KEY }}
           NCP_SECRET_KEY: ${{ secrets.NCP_SECRET_KEY }}
           SENS_SENDER_NUMBER: ${{ secrets.SENS_SENDER_NUMBER }}
+          SMS_ENABLED: ${{ secrets.SMS_ENABLED }}
+          SMS_PROVIDER: ${{ secrets.SMS_PROVIDER }}
+          SOLAPI_API_KEY: ${{ secrets.SOLAPI_API_KEY }}
+          SOLAPI_API_SECRET: ${{ secrets.SOLAPI_API_SECRET }}
+          SOLAPI_SENDER_NUMBER: ${{ secrets.SOLAPI_SENDER_NUMBER }}
         run: |
           # Secret을 셸 소스에 직접 치환하지 않고 환경변수에서 파일로 전달한다.
           trap 'rm -f "$RUNNER_TEMP/recare-deploy.env"' EXIT
