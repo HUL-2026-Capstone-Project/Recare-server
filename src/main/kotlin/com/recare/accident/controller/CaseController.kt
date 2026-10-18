@@ -1,5 +1,7 @@
 package com.recare.accident.controller
 
+import com.recare.accident.domain.CaseGroup
+import com.recare.accident.domain.CaseSort
 import com.recare.accident.domain.CaseStatus
 import com.recare.accident.domain.TodoStatus
 import com.recare.accident.dto.*
@@ -27,12 +29,18 @@ class CaseController(
         @Valid @RequestBody request: CreateCaseRequest
     ): CaseResponse = caseService.create(userDetails.user.id, request)
 
-    @Operation(summary = "내 케이스 목록 — status 로 필터, 최신순")
+    @Operation(
+        summary = "내 케이스 목록 — 페이지네이션 없이 전부",
+        description = "status 는 여러 번 줄 수 있다(?status=APPROVED&status=IN_TREATMENT). " +
+            "group=ACTIVE 는 종결 외 전부, CLOSED 는 종결. sort 기본은 CREATED_AT, 전부 최신 먼저"
+    )
     @GetMapping
     fun findAll(
         @AuthenticationPrincipal userDetails: CustomUserDetails,
-        @RequestParam(required = false) status: CaseStatus?
-    ): List<CaseSummaryResponse> = caseService.findAll(userDetails.user.id, status)
+        @RequestParam(required = false) status: List<CaseStatus>?,
+        @RequestParam(required = false) group: CaseGroup?,
+        @RequestParam(required = false, defaultValue = "CREATED_AT") sort: CaseSort
+    ): List<CaseSummaryResponse> = caseService.findAll(userDetails.user.id, status, group, sort)
 
     @Operation(summary = "케이스 상세")
     @GetMapping("/{id}")

@@ -1,6 +1,8 @@
 package com.recare.accident.service
 
 import com.recare.accident.domain.AccidentCase
+import com.recare.accident.domain.CaseGroup
+import com.recare.accident.domain.CaseSort
 import com.recare.accident.domain.CaseStatus
 import com.recare.accident.domain.CaseTimeline
 import com.recare.accident.domain.CaseTodo
@@ -47,6 +49,11 @@ class CaseService(
                 accidentDate = request.accidentDate,
                 incidentPlace = request.incidentPlace,
                 jobType = request.jobType,
+                accidentDetail = request.accidentDetail,
+                diagnosisName = request.diagnosisName,
+                injuredBodyPart = request.injuredBodyPart,
+                diagnosisDate = request.diagnosisDate,
+                diagnosisHospitalName = request.diagnosisHospitalName,
                 status = CaseStatus.DRAFT,
                 treatmentStartDate = request.treatmentStartDate,
                 treatmentEndDate = request.treatmentEndDate,
@@ -57,13 +64,20 @@ class CaseService(
         return CaseResponse.from(saved)
     }
 
-    fun findAll(userId: Long, status: CaseStatus?): List<CaseSummaryResponse> {
-        val cases = if (status == null) {
-            caseRepository.findByUserId(userId)
-        } else {
-            caseRepository.findByUserIdAndStatus(userId, status)
+    /**
+     * 내 케이스 목록. 한 사람의 케이스는 많아야 몇 건이라 페이지네이션 없이 전부 준다.
+     * status(여러 개 가능)와 group 을 함께 주면 둘 다 만족하는 것만 남는다.
+     */
+    fun findAll(userId: Long, statuses: List<CaseStatus>?, group: CaseGroup?, sort: CaseSort): List<CaseSummaryResponse> {
+        val cases = caseRepository.findByUserId(userId)
+            .filter { statuses.isNullOrEmpty() || it.status in statuses }
+            .filter { group == null || it.status.group == group }
+        val sorted = when (sort) {
+            CaseSort.CREATED_AT -> cases.sortedByDescending { it.createdAt }
+            CaseSort.UPDATED_AT -> cases.sortedByDescending { it.updatedAt }
+            CaseSort.ACCIDENT_DATE -> cases.sortedWith(compareByDescending<AccidentCase> { it.accidentDate }.thenByDescending { it.createdAt })
         }
-        return cases.sortedByDescending { it.createdAt }.map(CaseSummaryResponse::from)
+        return sorted.map(CaseSummaryResponse::from)
     }
 
     fun findOne(userId: Long, caseId: Long): CaseResponse =
@@ -77,6 +91,11 @@ class CaseService(
         request.accidentDate?.let { case.accidentDate = it }
         request.incidentPlace?.let { case.incidentPlace = it }
         request.jobType?.let { case.jobType = it }
+        request.accidentDetail?.let { case.accidentDetail = it }
+        request.diagnosisName?.let { case.diagnosisName = it }
+        request.injuredBodyPart?.let { case.injuredBodyPart = it }
+        request.diagnosisDate?.let { case.diagnosisDate = it }
+        request.diagnosisHospitalName?.let { case.diagnosisHospitalName = it }
         request.caseNumber?.let { case.caseNumber = it }
         request.treatmentStartDate?.let { case.treatmentStartDate = it }
         request.treatmentEndDate?.let { case.treatmentEndDate = it }

@@ -25,6 +25,16 @@ data class CreateCaseRequest(
     @field:Size(max = 100)
     val jobType: String? = null,
 
+    @field:Size(max = 100)
+    val accidentDetail: String? = null,
+    @field:Size(max = 150)
+    val diagnosisName: String? = null,
+    @field:Size(max = 100)
+    val injuredBodyPart: String? = null,
+    val diagnosisDate: LocalDate? = null,
+    @field:Size(max = 150)
+    val diagnosisHospitalName: String? = null,
+
     val treatmentStartDate: LocalDate? = null,
     val treatmentEndDate: LocalDate? = null,
     val hasWorkStop: Boolean = false,
@@ -44,6 +54,15 @@ data class UpdateCaseRequest(
     val incidentPlace: String? = null,
     @field:Size(max = 100)
     val jobType: String? = null,
+    @field:Size(max = 100)
+    val accidentDetail: String? = null,
+    @field:Size(max = 150)
+    val diagnosisName: String? = null,
+    @field:Size(max = 100)
+    val injuredBodyPart: String? = null,
+    val diagnosisDate: LocalDate? = null,
+    @field:Size(max = 150)
+    val diagnosisHospitalName: String? = null,
     @field:Size(max = 50)
     val caseNumber: String? = null,
     val treatmentStartDate: LocalDate? = null,

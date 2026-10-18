@@ -41,6 +41,24 @@ class AccidentCase(
     @Column(length = 100)
     var jobType: String? = null,
 
+    /** 세부 재해 유형 (예: 추락, 소음성 난청) */
+    @Column(length = 100)
+    var accidentDetail: String? = null,
+
+    /** 진단명 (예: 요추 추간판 탈출증) */
+    @Column(length = 150)
+    var diagnosisName: String? = null,
+
+    /** 부상 부위 (예: 우측 요골 원위부) */
+    @Column(length = 100)
+    var injuredBodyPart: String? = null,
+
+    var diagnosisDate: LocalDate? = null,
+
+    /** 진단 의료기관 이름. 병원 연결 기능이 생기기 전까지 직접 입력 */
+    @Column(length = 150)
+    var diagnosisHospitalName: String? = null,
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     var status: CaseStatus = CaseStatus.DRAFT,
