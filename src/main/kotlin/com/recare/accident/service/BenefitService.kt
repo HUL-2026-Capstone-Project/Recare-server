@@ -9,9 +9,11 @@ import com.recare.accident.dto.*
 import com.recare.accident.repository.BenefitCalculationHistoryRepository
 import com.recare.accident.repository.BenefitStandardRepository
 import com.recare.accident.repository.BenefitTemporaryDisabilityRepository
+import com.recare.user.repository.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -22,7 +24,8 @@ class BenefitService(
     private val caseAccess: CaseAccess,
     private val benefitRepository: BenefitTemporaryDisabilityRepository,
     private val historyRepository: BenefitCalculationHistoryRepository,
-    private val standardRepository: BenefitStandardRepository
+    private val standardRepository: BenefitStandardRepository,
+    private val userRepository: UserRepository
 ) {
 
     fun get(userId: Long, caseId: Long): BenefitResponse {
@@ -86,6 +89,26 @@ class BenefitService(
         return response
     }
 
+    /**
+     * 케이스 없이 계산만 한다. 저장도 이력도 남기지 않는다 (홈의 계산기용).
+     * 재해일을 모르면 요양 시작일을 재해일로 본다. 생년월일은 로그인한 사용자 정보를 쓴다.
+     */
+    fun preview(userId: Long, r: BenefitPreviewRequest): BenefitCalculationResponse {
+        val user = userRepository.findById(userId).orElseThrow { NoSuchElementException("사용자를 찾을 수 없습니다.") }
+        val input = buildInput(
+            type = r.wageInputType, wageTotal = r.wageTotal, wagePeriodDays = r.wagePeriodDays, dailyWage = r.dailyWage,
+            start = r.treatmentStartDate, end = r.treatmentEndDate,
+            accidentDate = r.accidentDate ?: r.treatmentStartDate,
+            birthDate = user.birthDate,
+            excludedDates = r.excludedDates.orEmpty().toSet(),
+            excludedDayCount = r.excludedDayCount ?: 0,
+            partialWorkDays = r.partialWorkDays.orEmpty().associate { it.date to it.wage },
+            careStartDate = r.treatmentStartDate
+        )
+        val result = TemporaryDisabilityCalculator(standardRepository.findAllByOrderByYearAsc()).calculate(input)
+        return BenefitCalculationResponse.from(result, LocalDateTime.now())
+    }
+
     fun histories(userId: Long, caseId: Long): List<BenefitHistoryResponse> {
         caseAccess.owned(userId, caseId)
         val benefit = benefitRepository.findByAccidentCaseId(caseId) ?: return emptyList()
@@ -110,30 +133,47 @@ class BenefitService(
         b.updatedAt = LocalDateTime.now()
     }
 
-    private fun toInput(case: AccidentCase, b: BenefitTemporaryDisability): TemporaryDisabilityCalculator.Input {
-        val type = b.wageInputType ?: throw IllegalArgumentException("근로 형태(wageInputType)를 입력해주세요.")
-        val start = b.treatmentStartDate ?: throw IllegalArgumentException("요양 시작일(treatmentStartDate)을 입력해주세요.")
-        val end = b.treatmentEndDate ?: throw IllegalArgumentException("요양 종료일(treatmentEndDate)을 입력해주세요.")
+    private fun toInput(case: AccidentCase, b: BenefitTemporaryDisability) = buildInput(
+        type = b.wageInputType, wageTotal = b.wageTotal, wagePeriodDays = b.wagePeriodDays, dailyWage = b.dailyWage,
+        start = b.treatmentStartDate, end = b.treatmentEndDate,
+        accidentDate = case.accidentDate,
+        birthDate = case.user.birthDate,
+        excludedDates = Json.readDates(b.excludedDates).toSet(),
+        excludedDayCount = b.excludedDayCount ?: 0,
+        partialWorkDays = Json.readPartial(b.partialWorkDays).associate { it.date to it.wage },
+        // 고령자 감액 유예의 기산점. 케이스에 최초 요양 시작일이 없으면 계산기가 재해일로 본다(보수적)
+        careStartDate = case.treatmentStartDate
+    )
+
+    /** 근로 형태별 필수값을 확인하고 계산기 입력을 만든다. 케이스 계산과 미리보기가 같이 쓴다. */
+    private fun buildInput(
+        type: WageInputType?, wageTotal: BigDecimal?, wagePeriodDays: Int?, dailyWage: BigDecimal?,
+        start: LocalDate?, end: LocalDate?, accidentDate: LocalDate?, birthDate: LocalDate?,
+        excludedDates: Set<LocalDate>, excludedDayCount: Int, partialWorkDays: Map<LocalDate, BigDecimal>,
+        careStartDate: LocalDate?
+    ): TemporaryDisabilityCalculator.Input {
+        type ?: throw IllegalArgumentException("근로 형태(wageInputType)를 입력해주세요.")
+        start ?: throw IllegalArgumentException("요양 시작일(treatmentStartDate)을 입력해주세요.")
+        end ?: throw IllegalArgumentException("요양 종료일(treatmentEndDate)을 입력해주세요.")
         when (type) {
             WageInputType.DAILY ->
-                if (b.dailyWage == null) throw IllegalArgumentException("일용근로자는 일당(dailyWage)을 입력해주세요.")
+                if (dailyWage == null) throw IllegalArgumentException("일용근로자는 일당(dailyWage)을 입력해주세요.")
             else ->
-                if (b.wageTotal == null) throw IllegalArgumentException("재해 전 3개월 임금 총액(wageTotal)을 입력해주세요.")
+                if (wageTotal == null) throw IllegalArgumentException("재해 전 3개월 임금 총액(wageTotal)을 입력해주세요.")
         }
         return TemporaryDisabilityCalculator.Input(
             wageInputType = type,
-            accidentDate = case.accidentDate,
+            accidentDate = accidentDate ?: start,
             treatmentStart = start,
             treatmentEnd = end,
-            birthDate = case.user.birthDate,
-            wageTotal = b.wageTotal,
-            wagePeriodDays = b.wagePeriodDays,
-            dailyWage = b.dailyWage,
-            excludedDates = Json.readDates(b.excludedDates).toSet(),
-            excludedDayCount = b.excludedDayCount ?: 0,
-            partialWorkDays = Json.readPartial(b.partialWorkDays).associate { it.date to it.wage },
-            // 고령자 감액 유예의 기산점. 케이스에 최초 요양 시작일이 없으면 계산기가 재해일로 본다(보수적)
-            careStartDate = case.treatmentStartDate
+            birthDate = birthDate,
+            wageTotal = wageTotal,
+            wagePeriodDays = wagePeriodDays,
+            dailyWage = dailyWage,
+            excludedDates = excludedDates,
+            excludedDayCount = excludedDayCount,
+            partialWorkDays = partialWorkDays,
+            careStartDate = careStartDate
         )
     }
 
@@ -149,7 +189,8 @@ class BenefitService(
         excludedDayCount = b.excludedDayCount ?: 0,
         partialWorkDays = Json.readPartial(b.partialWorkDays),
         averageDailyWage = b.averageDailyWage,
-        estimatedAmount = b.currentEstimatedAmount,
+        // DB 는 소수 둘째 자리까지 저장하지만 금액은 원 단위로 내려준다 (계산 시 이미 1원 미만 버림)
+        estimatedAmount = b.currentEstimatedAmount?.setScale(0, RoundingMode.DOWN),
         recognizedDays = b.totalRecognizedDays,
         updatedAt = b.updatedAt
     )
