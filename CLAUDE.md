@@ -137,6 +137,8 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
     (`Bearer ` 접두사는 붙이지 않는다). 새로고침해도 유지된다
   - 태그: Auth / User / Diagnosis / Case / Benefit / Hospital. 공개 엔드포인트는 자물쇠가 표시되지 않는다
   - `springdoc.paths-to-match: /api/v1/**` 로 내부 경로는 문서에서 제외
+  - `KotlinRequiredFieldsCustomizer` 가 Kotlin 널 여부를 스키마 `required` 로 옮긴다. null 불가 + 기본값 없는 필드만 required
+- 날짜는 `yyyy-MM-dd`, 시각은 **KST 오프셋 없음** (`LocalDateTime`)
 
 ## 구현된 API
 | 메서드 | 경로 | 인증 |
@@ -187,6 +189,7 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 | PATCH | `/api/v1/cases/{id}/benefit` | 필요 |
 | POST | `/api/v1/cases/{id}/benefit/calculate` | 필요 |
 | GET | `/api/v1/cases/{id}/benefit/histories` | 필요 |
+| POST | `/api/v1/benefit/preview` | 필요 |
 | GET | `/api/v1/hospitals` | 불필요 |
 | GET | `/api/v1/hospitals/{id}` | 불필요 |
 
@@ -242,6 +245,20 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - 케이스 생성 시 `diagnosisSessionId` 를 주면 자가진단에서 이어 만들 수 있다. 본인 세션만 가능
 - 상태 변경은 `PATCH /cases/{id}/status` 로 분리했다. 일반 수정에서는 바뀌지 않는다
 - 타임라인 `sortOrder` 를 생략하면 기존 항목 뒤에 붙는다
+- 응답의 `progress` 가 앱의 5단계 표시를 담는다. 매핑은 `CaseStatus` enum 한 곳에 있다
+
+| status | statusLabel | stage (발생·접수·심사·승인·종결) | group |
+|---|---|---|---|
+| `DRAFT` | 작성 중 | 1 | ACTIVE |
+| `PREPARING` / `SUBMITTED` | 서류 준비 중 / 접수 완료 | 2 | ACTIVE |
+| `UNDER_REVIEW` | 심사 중 | 3 | ACTIVE |
+| `APPROVED` / `REJECTED` / `IN_TREATMENT` | 승인 / 불승인 / 요양 중 | 4 | ACTIVE |
+| `CLOSED` | 종결 | 5 | CLOSED |
+
+- 목록 `GET /cases` 는 페이지네이션 없이 전부. `status`(여러 번 가능) · `group`(ACTIVE/CLOSED) · `sort`(CREATED_AT 기본 / UPDATED_AT / ACCIDENT_DATE, 전부 최신 먼저)
+  - 목록에 요양기간과 `summary`(경위 앞 60자)가 들어 있어 홈 카드에 상세 재호출이 필요 없다
+- `caseNumber` 는 공단 접수번호라 **사용자가 PATCH 로 입력**한다. 자동 발급하지 않는다
+- 진단 정보(`diagnosisName`, `injuredBodyPart`, `diagnosisDate`, `diagnosisHospitalName`)와 세부 유형(`accidentDetail`)은 자유 입력. 병원 연결 기능이 생기면 병원은 그쪽으로 옮긴다
 
 ## 휴업급여
 
@@ -269,6 +286,10 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - 고령자 유예 기산점은 케이스의 `treatmentStartDate`. 없으면 재해일로 본다(보수적)
 - `POST /benefit/calculate` 는 본문을 보내면 입력값을 먼저 반영(없으면 생성)한 뒤 계산한다.
   화면의 "예상 수령액 확인" 버튼 하나로 처리하라는 용도. 매 계산이 이력에 남는다
+  - 보낸 항목만 저장값을 덮고 나머지는 저장값을 쓴다. 목록 필드(제외일·부분휴업일)는 보내면 통째로 교체
+- `POST /benefit/preview` 는 케이스 없이 계산만 한다(홈 계산기). 저장·이력 없음. 재해일을 생략하면 요양 시작일로 본다
+- `headlineRule` 은 가장 긴 전일 휴업 구간에서 **금액을 최종 결정한** 산식(마지막 산식)이다. 예: 저소득 90% 후 최저임금 보장이면 "최저임금액 보장"
+- 금액(`estimatedAmount`, `dailyAmount`, `subtotal`)은 원 단위 정수. 하루 금액마다 1원 미만 버림
 - 범위 밖(반영 안 함): 평균임금 증감(제36조⑥), 재요양(제56조), 노무제공자 특례
 
 ## 병원 데이터
