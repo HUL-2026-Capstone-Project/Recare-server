@@ -58,7 +58,11 @@ class AuthController(
 
     // ---------- 본인인증 ----------
 
-    @Operation(summary = "휴대폰 인증번호 발송 — 코드는 서버 로그 출력")
+    @Operation(
+        summary = "휴대폰 인증번호 발송 요청",
+        description = "정상 응답은 SOLAPI 접수 완료이며 단말 수신 완료가 아닙니다. " +
+            "동일 번호·목적은 60초 간격. 제한 시 429, 비활성/발송 실패 시 503."
+    )
     @SecurityRequirements
     @PostMapping("/verify/send")
     fun sendVerificationCode(@Valid @RequestBody request: VerifySendRequest) =

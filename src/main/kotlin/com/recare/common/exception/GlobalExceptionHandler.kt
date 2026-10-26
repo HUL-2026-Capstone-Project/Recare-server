@@ -1,5 +1,7 @@
 package com.recare.common.exception
 
+import com.recare.auth.sms.SmsDeliveryException
+import com.recare.auth.sms.SmsRateLimitException
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -20,6 +22,18 @@ import tools.jackson.databind.DatabindException
 class GlobalExceptionHandler {
 
     private val log = LoggerFactory.getLogger(javaClass)
+
+    @ExceptionHandler(SmsDeliveryException::class)
+    fun handleSmsDelivery(e: SmsDeliveryException, request: HttpServletRequest) =
+        build(HttpStatus.SERVICE_UNAVAILABLE, "SMS 발송 요청을 처리할 수 없습니다. 잠시 후 다시 시도해주세요.", request)
+
+    @ExceptionHandler(SmsRateLimitException::class)
+    fun handleSmsRateLimit(e: SmsRateLimitException, request: HttpServletRequest): ResponseEntity<ErrorResponse> {
+        val response = build(HttpStatus.TOO_MANY_REQUESTS, "SMS 재발송은 60초 후 가능합니다.", request)
+        return ResponseEntity.status(response.statusCode)
+            .header("Retry-After", e.retryAfterSeconds.toString())
+            .body(response.body)
+    }
 
     private fun build(
         status: HttpStatus,

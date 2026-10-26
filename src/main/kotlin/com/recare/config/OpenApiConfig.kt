@@ -32,8 +32,15 @@ class OpenApiConfig {
                     2. `POST /auth/verify/send` (purpose=SIGNUP) → `POST /auth/verify/check`
                     3. `POST /auth/signup`
 
-                    SMS·메일 발송은 아직 mock 입니다. 인증번호는 **서버 로그**에
-                    `[인증번호] type=.. purpose=.. target=.. code=..` 형태로 출력됩니다.
+                    휴대폰 인증번호는 SOLAPI로 발송합니다. 이메일 발송은 아직 mock 이며,
+                    이메일 인증번호는 서버 로그에 출력됩니다.
+
+                    ### 필드 표기
+                    - 스키마의 **required(빨간 \*)** = 응답에서는 항상 값이 있음, 요청에서는 반드시 보내야 함.
+                      required 가 아닌 응답 필드는 `null` 일 수 있습니다
+                    - 날짜 `yyyy-MM-dd`, 시각 `yyyy-MM-ddTHH:mm:ss(.SSSSSS)` — **한국 시간(KST), 오프셋 없음**
+                    - 금액은 원 단위입니다. 휴업급여 금액은 하루 단위로 1원 미만을 버린 정수입니다
+
 
                     ### 에러 응답
                     모든 에러는 아래 형태로 통일돼 있습니다.

@@ -117,8 +117,10 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
     - `prod`: `JWT_SECRET_KEY` 환경변수 **필수**. 없거나 32바이트 미만이면 기동 중단
     - 키 생성: `openssl rand -base64 48` · 키를 바꾸면 전체 재로그인 필요
   - 유효기간도 설정값이다 (`jwt.*-validity-seconds`)
+  - 토큰마다 `jti`(UUID)를 넣는다. 없으면 같은 초에 두 번 로그인할 때 refreshToken 이 똑같아져 재발급이 500 으로 깨진다
 - 본인인증 코드는 대상(`target`) + 종류(PHONE/EMAIL) + 목적(SIGNUP/FIND_ID/RESET_PASSWORD)으로 구분
-  - SMS·메일 발송은 MVP mock. 서버 로그에 `[인증번호] type=.. purpose=.. target=.. code=..` 로 출력된다
+  - SMS는 SOLAPI 사용. 기본 비활성(503). 설정·테스트·남은 제약은 `docs/sms-solapi.md` 참조
+  - 이메일은 기존 MVP mock 유지. 이메일 인증번호 로그도 이번 SMS 작업 범위 밖이다
 - 공개 엔드포인트: `auth/signup`, `auth/signin`, `auth/check-id`, `auth/token/refresh`,
   `auth/verify/**`, `auth/email/verify/**`, `auth/find-id/**`, `auth/password/reset**`,
   `GET /api/v1/hospitals/**`, Swagger
@@ -135,6 +137,8 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
     (`Bearer ` 접두사는 붙이지 않는다). 새로고침해도 유지된다
   - 태그: Auth / User / Diagnosis / Case / Benefit / Hospital. 공개 엔드포인트는 자물쇠가 표시되지 않는다
   - `springdoc.paths-to-match: /api/v1/**` 로 내부 경로는 문서에서 제외
+  - `KotlinRequiredFieldsCustomizer` 가 Kotlin 널 여부를 스키마 `required` 로 옮긴다. null 불가 + 기본값 없는 필드만 required
+- 날짜는 `yyyy-MM-dd`, 시각은 **KST 오프셋 없음** (`LocalDateTime`)
 
 ## 구현된 API
 | 메서드 | 경로 | 인증 |
@@ -185,13 +189,22 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 | PATCH | `/api/v1/cases/{id}/benefit` | 필요 |
 | POST | `/api/v1/cases/{id}/benefit/calculate` | 필요 |
 | GET | `/api/v1/cases/{id}/benefit/histories` | 필요 |
+| POST | `/api/v1/benefit/preview` | 필요 |
 | GET | `/api/v1/hospitals` | 불필요 |
 | GET | `/api/v1/hospitals/{id}` | 불필요 |
 
 ### 회원가입 흐름
 1. `GET /auth/check-id?loginId=` 로 아이디 중복 확인
 2. `POST /auth/verify/send` (purpose=SIGNUP) → `POST /auth/verify/check` 로 휴대폰 인증
-3. `POST /auth/signup` — `name, loginId, password, residentFront(6자리), residentGenderDigit(1자리), carrier, phone, address, email?`
+3. `POST /auth/signup` — `name, loginId, password, residentFront(6자리), residentGenderDigit(1자리), carrier, phone, address, email?, termsAgreements`
+   - `termsAgreements: [{termsType, termsVersion}]` — 필수 약관(`SERVICE`, `PRIVACY`)이 빠지면 400. 가입과 같은 트랜잭션에 저장된다
+
+### 약관 · 회원 탈퇴
+- 약관 종류는 `TermsType` enum: `SERVICE`(필수) · `PRIVACY`(필수) · `MARKETING`(선택). 앱의 `constants/terms.ts` 와 맞춘다
+  - `POST /users/terms` 는 가입 **이후** 추가 동의(새 버전 재동의, 마케팅 추가 동의)용. 동의 철회는 아직 없다
+- `PATCH /users/deleteuser` — 본문 없음. 사용자와 그 데이터(케이스 전체·진단·세션·FCM·약관)를 **전부 삭제**한다 (`UserWithdrawalService`)
+  - users·accident_cases·diagnosis_sessions 를 참조하는 테이블을 새로 만들면 `UserWithdrawalService` 에도 추가할 것. 빠지면 외래키 오류로 탈퇴가 실패한다
+  - 탈퇴 즉시 access/refresh 토큰 모두 401. 같은 아이디·휴대폰으로 재가입 가능
 
 ### 아이디 찾기 / 비밀번호 재설정
 - 아이디 찾기: `verify/send`(purpose=FIND_ID) → `find-id/phone` 또는 `email/verify/send` → `find-id/email`
@@ -232,6 +245,20 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - 케이스 생성 시 `diagnosisSessionId` 를 주면 자가진단에서 이어 만들 수 있다. 본인 세션만 가능
 - 상태 변경은 `PATCH /cases/{id}/status` 로 분리했다. 일반 수정에서는 바뀌지 않는다
 - 타임라인 `sortOrder` 를 생략하면 기존 항목 뒤에 붙는다
+- 응답의 `progress` 가 앱의 5단계 표시를 담는다. 매핑은 `CaseStatus` enum 한 곳에 있다
+
+| status | statusLabel | stage (발생·접수·심사·승인·종결) | group |
+|---|---|---|---|
+| `DRAFT` | 작성 중 | 1 | ACTIVE |
+| `PREPARING` / `SUBMITTED` | 서류 준비 중 / 접수 완료 | 2 | ACTIVE |
+| `UNDER_REVIEW` | 심사 중 | 3 | ACTIVE |
+| `APPROVED` / `REJECTED` / `IN_TREATMENT` | 승인 / 불승인 / 요양 중 | 4 | ACTIVE |
+| `CLOSED` | 종결 | 5 | CLOSED |
+
+- 목록 `GET /cases` 는 페이지네이션 없이 전부. `status`(여러 번 가능) · `group`(ACTIVE/CLOSED) · `sort`(CREATED_AT 기본 / UPDATED_AT / ACCIDENT_DATE, 전부 최신 먼저)
+  - 목록에 요양기간과 `summary`(경위 앞 60자)가 들어 있어 홈 카드에 상세 재호출이 필요 없다
+- `caseNumber` 는 공단 접수번호라 **사용자가 PATCH 로 입력**한다. 자동 발급하지 않는다
+- 진단 정보(`diagnosisName`, `injuredBodyPart`, `diagnosisDate`, `diagnosisHospitalName`)와 세부 유형(`accidentDetail`)은 자유 입력. 병원 연결 기능이 생기면 병원은 그쪽으로 옮긴다
 
 ## 휴업급여
 
@@ -259,6 +286,10 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - 고령자 유예 기산점은 케이스의 `treatmentStartDate`. 없으면 재해일로 본다(보수적)
 - `POST /benefit/calculate` 는 본문을 보내면 입력값을 먼저 반영(없으면 생성)한 뒤 계산한다.
   화면의 "예상 수령액 확인" 버튼 하나로 처리하라는 용도. 매 계산이 이력에 남는다
+  - 보낸 항목만 저장값을 덮고 나머지는 저장값을 쓴다. 목록 필드(제외일·부분휴업일)는 보내면 통째로 교체
+- `POST /benefit/preview` 는 케이스 없이 계산만 한다(홈 계산기). 저장·이력 없음. 재해일을 생략하면 요양 시작일로 본다
+- `headlineRule` 은 가장 긴 전일 휴업 구간에서 **금액을 최종 결정한** 산식(마지막 산식)이다. 예: 저소득 90% 후 최저임금 보장이면 "최저임금액 보장"
+- 금액(`estimatedAmount`, `dailyAmount`, `subtotal`)은 원 단위 정수. 하루 금액마다 1원 미만 버림
 - 범위 밖(반영 안 함): 평균임금 증감(제36조⑥), 재요양(제56조), 노무제공자 특례
 
 ## 병원 데이터

@@ -48,6 +48,32 @@ data class BenefitInputRequest(
     val partialWorkDays: List<PartialWorkDay>? = null
 )
 
+/**
+ * 케이스 없이 계산만 할 때(홈 계산기). 저장하지 않으므로 이번 계산에 쓸 값을 전부 보낸다.
+ * 필수: wageInputType, treatmentStartDate, treatmentEndDate, 그리고 근로 형태별 금액(wageTotal 또는 dailyWage).
+ */
+data class BenefitPreviewRequest(
+    /** REGULAR(상용) / DAILY(일용) / MULTIPLE_PART_TIME(복수 사업 단시간) */
+    val wageInputType: WageInputType? = null,
+    /** 상용·복수 사업: 재해 전 3개월 동안 받은 임금 총액 (한 달 치가 아니다) */
+    @field:PositiveOrZero
+    val wageTotal: BigDecimal? = null,
+    @field:Positive
+    val wagePeriodDays: Int? = null,
+    /** 일용: 일당 */
+    @field:PositiveOrZero
+    val dailyWage: BigDecimal? = null,
+    val treatmentStartDate: LocalDate? = null,
+    val treatmentEndDate: LocalDate? = null,
+    /** 재해일. 모르면 생략 — 요양 시작일을 재해일로 본다 */
+    val accidentDate: LocalDate? = null,
+    val excludedDates: List<LocalDate>? = null,
+    @field:PositiveOrZero
+    val excludedDayCount: Int? = null,
+    @field:Valid
+    val partialWorkDays: List<PartialWorkDay>? = null
+)
+
 data class PartialWorkDay(
     @field:NotNull
     val date: LocalDate,
@@ -116,7 +142,9 @@ data class BenefitCalculationResponse(
 
         fun from(r: TemporaryDisabilityCalculator.Result, at: LocalDateTime): BenefitCalculationResponse {
             val headline = r.segments.filter { it.kind == DayKind.FULL }.maxByOrNull { it.days }
-                ?.rules?.firstOrNull { it in RATE_RULES }
+                // 규칙은 적용 순서대로 쌓이므로, 금액을 최종 결정한 건 마지막 산식이다
+                // (예: 저소득 90% → 최저임금 보장이면 '최저임금액 보장')
+                ?.rules?.lastOrNull { it in RATE_RULES }
             return BenefitCalculationResponse(
                 estimatedAmount = r.totalAmount,
                 averageDailyWage = r.averageDailyWage,
@@ -157,7 +185,7 @@ data class BenefitHistoryResponse(
     companion object {
         fun from(h: BenefitCalculationHistory) = BenefitHistoryResponse(
             id = h.id,
-            estimatedAmount = h.estimatedAmount,
+            estimatedAmount = h.estimatedAmount.setScale(0, java.math.RoundingMode.DOWN),
             selectedDays = h.selectedDays,
             recognizedDays = h.recognizedDays,
             formulaSnapshot = h.formulaSnapshot,

@@ -1,6 +1,7 @@
 package com.recare.hospital.dto
 
 import com.recare.hospital.domain.Hospital
+import io.swagger.v3.oas.annotations.media.Schema
 
 data class HospitalResponse(
     val id: Long,
@@ -9,6 +10,7 @@ data class HospitalResponse(
     val postalCode: String?,
     val address: String,
     val phone: String?,
+    @get:Schema(name = "isDesignated")
     val isDesignated: Boolean,
     val specialty: String?,
     val supportsCompensation: Boolean,

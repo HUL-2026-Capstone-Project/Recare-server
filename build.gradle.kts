@@ -35,12 +35,22 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testRuntimeOnly("com.h2database:h2")
 
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.0")
 
     implementation("io.jsonwebtoken:jjwt-api:0.11.5")
     runtimeOnly("io.jsonwebtoken:jjwt-impl:0.11.5")
     runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.11.5")
+
+    // The SDK is called only from the Java adapter. Keeping it off Kotlin's compile classpath
+    // avoids requiring the SDK's newer Kotlin metadata version in this Kotlin 2.1 project.
+    runtimeOnly("com.solapi:sdk:1.2.0")
+}
+
+tasks.named<JavaCompile>("compileJava") {
+    // Resolve the SDK types for the Java-only provider adapter without exposing them to kotlinc.
+    classpath += configurations.runtimeClasspath.get()
 }
 
 kotlin {
