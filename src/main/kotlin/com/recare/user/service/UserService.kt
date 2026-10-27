@@ -1,9 +1,13 @@
 package com.recare.user.service
 
+import com.recare.accident.domain.CaseStatus
+import com.recare.accident.repository.AccidentCaseRepository
+import com.recare.accident.repository.CaseDocumentRepository
 import com.recare.user.domain.PushToken
 import com.recare.user.domain.TermsAgreement
 import com.recare.user.domain.User
 import com.recare.user.dto.FcmTokenRequest
+import com.recare.user.dto.MyStatsResponse
 import com.recare.user.dto.TermsAgreementRequest
 import com.recare.user.dto.TermsAgreementResponse
 import com.recare.user.dto.UserResponse
@@ -20,7 +24,9 @@ class UserService(
     private val userRepository: UserRepository,
     private val pushTokenRepository: PushTokenRepository,
     private val termsAgreementRepository: TermsAgreementRepository,
-    private val userWithdrawalService: UserWithdrawalService
+    private val userWithdrawalService: UserWithdrawalService,
+    private val caseRepository: AccidentCaseRepository,
+    private val caseDocumentRepository: CaseDocumentRepository
 ) {
 
     @Transactional(readOnly = true)
@@ -28,6 +34,14 @@ class UserService(
         val user = getUser(userId)
         return UserResponse.from(user)
     }
+
+    /** 마이페이지 숫자. 알림 기능이 생기면 notificationCount 를 실제 개수로 바꾼다. */
+    @Transactional(readOnly = true)
+    fun getMyStats(userId: Long) = MyStatsResponse(
+        activeCaseCount = caseRepository.countByUserIdAndStatusNot(userId, CaseStatus.CLOSED),
+        submittedDocumentCount = caseDocumentRepository.countByAccidentCaseUserId(userId),
+        notificationCount = 0
+    )
 
     @Transactional
     fun updateProfile(userId: Long, request: UserUpdateRequest): UserResponse {

@@ -4,6 +4,7 @@ import com.recare.auth.security.CustomUserDetails
 import com.recare.user.dto.FcmTokenRequest
 import com.recare.user.dto.TermsAgreementRequest
 import com.recare.user.dto.TermsAgreementResponse
+import com.recare.user.dto.MyStatsResponse
 import com.recare.user.dto.UserResponse
 import com.recare.user.dto.UserUpdateRequest
 import com.recare.user.service.UserService
@@ -27,6 +28,15 @@ class UserController(
     ): UserResponse {
         return userService.getMyProfile(userDetails.user.id)
     }
+
+    @Operation(
+        summary = "마이페이지 숫자 — 진행 케이스·제출 서류·받은 알림",
+        description = "없으면 null 이 아니라 0. 서류·알림은 기능이 생기기 전까지 항상 0"
+    )
+    @GetMapping("/my/stats")
+    fun getMyStats(
+        @AuthenticationPrincipal userDetails: CustomUserDetails
+    ): MyStatsResponse = userService.getMyStats(userDetails.user.id)
 
     @Operation(summary = "내 정보 수정")
     @PatchMapping("/infochange")
