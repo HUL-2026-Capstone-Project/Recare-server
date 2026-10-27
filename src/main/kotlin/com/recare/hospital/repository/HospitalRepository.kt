@@ -15,12 +15,17 @@ interface HospitalRepository : JpaRepository<Hospital, Long> {
         SELECT h FROM Hospital h
         WHERE (:keyword IS NULL OR h.name LIKE %:keyword% OR h.address LIKE %:keyword%)
         AND (:isDesignated IS NULL OR h.isDesignated = :isDesignated)
-        AND (:specialty IS NULL OR h.specialty LIKE %:specialty%)
+        AND (:anyType = true OR h.hospitalType IN :hospitalTypes)
+        AND (:anySpecialty = true OR EXISTS (
+            SELECT 1 FROM HospitalSpecialty s WHERE s.hospital = h AND s.name IN :specialties))
     """)
     fun search(
         @Param("keyword") keyword: String?,
         @Param("isDesignated") isDesignated: Boolean?,
-        @Param("specialty") specialty: String?,
+        @Param("anyType") anyType: Boolean,
+        @Param("hospitalTypes") hospitalTypes: Collection<String>,
+        @Param("anySpecialty") anySpecialty: Boolean,
+        @Param("specialties") specialties: Collection<String>,
         pageable: Pageable
     ): Page<Hospital>
 
@@ -29,7 +34,9 @@ interface HospitalRepository : JpaRepository<Hospital, Long> {
         WHERE h.latitude IS NOT NULL AND h.longitude IS NOT NULL
         AND (:keyword IS NULL OR h.name LIKE %:keyword% OR h.address LIKE %:keyword%)
         AND (:isDesignated IS NULL OR h.isDesignated = :isDesignated)
-        AND (:specialty IS NULL OR h.specialty LIKE %:specialty%)
+        AND (:anyType = true OR h.hospitalType IN :hospitalTypes)
+        AND (:anySpecialty = true OR EXISTS (
+            SELECT 1 FROM HospitalSpecialty s WHERE s.hospital = h AND s.name IN :specialties))
         AND (6371 * acos(cos(radians(:lat)) * cos(radians(h.latitude)) *
             cos(radians(h.longitude) - radians(:lng)) +
             sin(radians(:lat)) * sin(radians(h.latitude)))) <= :radiusKm
@@ -43,7 +50,10 @@ interface HospitalRepository : JpaRepository<Hospital, Long> {
         @Param("radiusKm") radiusKm: Double,
         @Param("keyword") keyword: String?,
         @Param("isDesignated") isDesignated: Boolean?,
-        @Param("specialty") specialty: String?,
+        @Param("anyType") anyType: Boolean,
+        @Param("hospitalTypes") hospitalTypes: Collection<String>,
+        @Param("anySpecialty") anySpecialty: Boolean,
+        @Param("specialties") specialties: Collection<String>,
         pageable: Pageable
     ): Page<Hospital>
 }

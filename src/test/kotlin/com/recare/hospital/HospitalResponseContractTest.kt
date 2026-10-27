@@ -50,7 +50,7 @@ class HospitalResponseContractTest {
                 longitude = null
             )
             doReturn(PageImpl(listOf(hospital))).`when`(service)
-                .search(null, null, null, null, null, 5.0, 0, 20)
+                .search(null, null, null, null, null, null, 5.0, 0, 20)
             doReturn(hospital).`when`(service).getById(1L)
 
             mvc.perform(get("/api/v1/hospitals"))
