@@ -159,6 +159,7 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 | POST | `/api/v1/auth/logout` | 필요 |
 | PUT | `/api/v1/auth/password` | 필요 |
 | GET | `/api/v1/users/my` | 필요 |
+| GET | `/api/v1/users/my/stats` | 필요 |
 | PATCH | `/api/v1/users/infochange` | 필요 |
 | PATCH | `/api/v1/users/deleteuser` | 필요 |
 | POST | `/api/v1/users/fcm` | 필요 |
@@ -198,6 +199,10 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 2. `POST /auth/verify/send` (purpose=SIGNUP) → `POST /auth/verify/check` 로 휴대폰 인증
 3. `POST /auth/signup` — `name, loginId, password, residentFront(6자리), residentGenderDigit(1자리), carrier, phone, address, email?, termsAgreements`
    - `termsAgreements: [{termsType, termsVersion}]` — 필수 약관(`SERVICE`, `PRIVACY`)이 빠지면 400. 가입과 같은 트랜잭션에 저장된다
+
+### 마이페이지 숫자
+- `GET /users/my/stats` — `activeCaseCount`(종결 아닌 케이스) · `submittedDocumentCount` · `notificationCount`. **없으면 0, null 없음**
+  - 서류·알림 기능이 생기기 전까지 뒤의 둘은 항상 0. 알림 기능을 만들면 `UserService.getMyStats` 를 같이 고칠 것
 
 ### 약관 · 회원 탈퇴
 - 약관 종류는 `TermsType` enum: `SERVICE`(필수) · `PRIVACY`(필수) · `MARKETING`(선택). 앱의 `constants/terms.ts` 와 맞춘다
