@@ -83,7 +83,7 @@ class CaseDocumentController(
                     .build()
                     .toString()
             )
-            .header(HttpHeaders.X_CONTENT_TYPE_OPTIONS, "nosniff")
+            .header("X-Content-Type-Options", "nosniff")
             .cacheControl(CacheControl.noStore())
             .body(document.resource)
     }
