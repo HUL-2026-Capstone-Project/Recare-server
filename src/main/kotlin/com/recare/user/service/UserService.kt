@@ -3,6 +3,7 @@ package com.recare.user.service
 import com.recare.accident.domain.CaseStatus
 import com.recare.accident.repository.AccidentCaseRepository
 import com.recare.accident.repository.CaseDocumentRepository
+import com.recare.notification.repository.NotificationRepository
 import com.recare.user.domain.PushToken
 import com.recare.user.domain.TermsAgreement
 import com.recare.user.domain.User
@@ -26,7 +27,8 @@ class UserService(
     private val termsAgreementRepository: TermsAgreementRepository,
     private val userWithdrawalService: UserWithdrawalService,
     private val caseRepository: AccidentCaseRepository,
-    private val caseDocumentRepository: CaseDocumentRepository
+    private val caseDocumentRepository: CaseDocumentRepository,
+    private val notificationRepository: NotificationRepository
 ) {
 
     @Transactional(readOnly = true)
@@ -35,12 +37,12 @@ class UserService(
         return UserResponse.from(user)
     }
 
-    /** 마이페이지 숫자. 알림 기능이 생기면 notificationCount 를 실제 개수로 바꾼다. */
+    /** 마이페이지 숫자. notificationCount 는 읽지 않은 알림 수다. */
     @Transactional(readOnly = true)
     fun getMyStats(userId: Long) = MyStatsResponse(
         activeCaseCount = caseRepository.countByUserIdAndStatusNot(userId, CaseStatus.CLOSED),
         submittedDocumentCount = caseDocumentRepository.countByAccidentCaseUserId(userId),
-        notificationCount = 0
+        notificationCount = notificationRepository.countUnreadByUserId(userId)
     )
 
     @Transactional
