@@ -75,6 +75,9 @@ class UserService(
         val existingToken = pushTokenRepository.findByToken(request.token)
 
         if (existingToken != null) {
+            // 같은 기기에서 다른 계정으로 로그인하면 토큰 주인을 지금 사용자로 옮긴다.
+            // 안 옮기면 이전 계정의 알림이 이 기기로 간다.
+            existingToken.user = user
             existingToken.isActive = true
             existingToken.deviceType = request.deviceType
             existingToken.updatedAt = LocalDateTime.now()

@@ -123,8 +123,9 @@ class AuthService(
         val user = userRepository.findById(userId)
             .orElseThrow { NoSuchElementException("사용자를 찾을 수 없습니다.") }
 
-        if (!passwordEncoder.matches(request.currentPassword, user.passwordHash)) {
-            throw UnauthorizedException("현재 비밀번호가 일치하지 않습니다.")
+        // 400 으로 응답한다. 401 이면 앱이 토큰 만료로 보고 재발급을 시도한다.
+        require(passwordEncoder.matches(request.currentPassword, user.passwordHash)) {
+            "현재 비밀번호가 일치하지 않습니다."
         }
 
         user.passwordHash = passwordEncoder.encode(request.newPassword)!!
