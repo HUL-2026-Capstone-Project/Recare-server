@@ -1,9 +1,13 @@
 package com.recare.user.service
 
 import jakarta.persistence.EntityManager
+import com.recare.accident.repository.CaseDocumentRepository
+import com.recare.accident.service.DocumentStorage
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * 회원 탈퇴. 사용자와 그 사용자가 만든 데이터를 **전부 지운다** (hard delete).
@@ -15,16 +19,18 @@ import org.springframework.transaction.annotation.Transactional
  * "반쯤 지워진 계정" 이 남지 않는다. 새 테이블이 users·accident_cases·diagnosis_sessions 를
  * 참조하게 되면 여기에도 추가해야 한다 — 빠지면 외래키 오류로 탈퇴가 실패한다.
  *
- * TODO 서류 파일 저장소가 생기면 DB 행을 지우기 전에 파일도 지운다.
  */
 @Service
 class UserWithdrawalService(
-    private val em: EntityManager
+    private val em: EntityManager,
+    private val caseDocumentRepository: CaseDocumentRepository,
+    private val documentFileStorage: DocumentStorage
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @Transactional
     fun withdraw(userId: Long) {
+        val documentKeys = caseDocumentRepository.findAllByAccidentCaseUserId(userId).map { it.storageKey }
         val cases = "select c.id from AccidentCase c where c.user.id = :userId"
         val statements = listOf(
             // 케이스 하위 — 할 일이 서류·타임라인을 참조하므로 가장 먼저
@@ -49,6 +55,14 @@ class UserWithdrawalService(
             "delete from User u where u.id = :userId"
         )
         val deleted = statements.sumOf { em.createQuery(it).setParameter("userId", userId).executeUpdate() }
+        TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
+            override fun afterCommit() {
+                documentKeys.forEach { key ->
+                    runCatching { documentFileStorage.delete(key) }
+                        .onFailure { log.warn("회원 탈퇴 후 서류 파일 삭제 실패: userId={}, key={}", userId, key, it) }
+                }
+            }
+        })
         log.info("회원 탈퇴: userId={} 삭제 행 {}건", userId, deleted)
     }
 }
