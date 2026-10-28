@@ -13,7 +13,7 @@ class PushToken(
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
-    val user: User,
+    var user: User,
 
     @Column(nullable = false, length = 512)
     var token: String,
