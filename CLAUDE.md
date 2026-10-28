@@ -15,7 +15,7 @@
 
 ## 패키지 구조
 `com.recare.{도메인}.{controller|service|repository|domain|dto}`
-- 도메인: `auth`, `user`, `hospital`, `accident`, `diagnosis`, `config`
+- 도메인: `auth`, `user`, `hospital`, `accident`, `diagnosis`, `notification`, `config`
 - 예: `com.recare.hospital.service.HospitalService`
 
 ## 로컬 실행
@@ -135,7 +135,7 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - Swagger UI: `http://localhost:8080/swagger-ui.html` (운영: `https://recare.hwangs.site/swagger-ui.html`)
   - 로그인 응답의 `accessToken` 을 **Authorize** 버튼에 넣으면 인증 API 를 바로 호출할 수 있다
     (`Bearer ` 접두사는 붙이지 않는다). 새로고침해도 유지된다
-  - 태그: Auth / User / Diagnosis / Case / Benefit / Hospital. 공개 엔드포인트는 자물쇠가 표시되지 않는다
+  - 태그: Auth / User / Diagnosis / Case / Case Document / Benefit / Notification / Hospital. 공개 엔드포인트는 자물쇠가 표시되지 않는다
   - `springdoc.paths-to-match: /api/v1/**` 로 내부 경로는 문서에서 제외
   - `KotlinRequiredFieldsCustomizer` 가 Kotlin 널 여부를 스키마 `required` 로 옮긴다. null 불가 + 기본값 없는 필드만 required
 - 날짜는 `yyyy-MM-dd`, 시각은 **KST 오프셋 없음** (`LocalDateTime`)
@@ -191,6 +191,14 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 | POST | `/api/v1/cases/{id}/benefit/calculate` | 필요 |
 | GET | `/api/v1/cases/{id}/benefit/histories` | 필요 |
 | POST | `/api/v1/benefit/preview` | 필요 |
+| GET | `/api/v1/document-types` | 필요 |
+| GET | `/api/v1/cases/{caseId}/documents` | 필요 |
+| POST | `/api/v1/cases/{caseId}/documents` | 필요 |
+| GET | `/api/v1/cases/{caseId}/documents/{documentId}` | 필요 |
+| GET | `/api/v1/cases/{caseId}/documents/{documentId}/download` | 필요 |
+| GET | `/api/v1/notifications` | 필요 |
+| PATCH | `/api/v1/notifications/{notificationId}/read` | 필요 |
+| PATCH | `/api/v1/notifications/read-all` | 필요 |
 | GET | `/api/v1/hospitals` | 불필요 |
 | GET | `/api/v1/hospitals/{id}` | 불필요 |
 | GET | `/api/v1/hospitals/filters` | 불필요 |
@@ -202,15 +210,16 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
    - `termsAgreements: [{termsType, termsVersion}]` — 필수 약관(`SERVICE`, `PRIVACY`)이 빠지면 400. 가입과 같은 트랜잭션에 저장된다
 
 ### 마이페이지 숫자
-- `GET /users/my/stats` — `activeCaseCount`(종결 아닌 케이스) · `submittedDocumentCount` · `notificationCount`. **없으면 0, null 없음**
-  - 서류·알림 기능이 생기기 전까지 뒤의 둘은 항상 0. 알림 기능을 만들면 `UserService.getMyStats` 를 같이 고칠 것
+- `GET /users/my/stats` — `activeCaseCount`(종결 아닌 케이스) · `submittedDocumentCount`(올린 서류 수) · `notificationCount`(**안 읽은** 알림 수). **없으면 0, null 없음**
+  - 알림을 만드는 기능이 아직 없어 `notificationCount` 는 당분간 0
 
 ### 약관 · 회원 탈퇴
 - 약관 종류는 `TermsType` enum: `SERVICE`(필수) · `PRIVACY`(필수) · `SENSITIVE`(민감정보) · `MARKETING`(선택). 앱의 `constants/terms.ts` 와 맞춘다
   - `SENSITIVE` 는 지금 **선택**. 앱이 가입 요청에 보내기 시작하면 `TermsType` 의 required 를 true 로 바꾼다 (순서가 바뀌면 가입이 막힌다)
   - 약관 본문 초안은 `docs/terms/` (앱은 `termsContent.ts` 를 그대로 사용)
   - `POST /users/terms` 는 가입 **이후** 추가 동의(새 버전 재동의, 마케팅 추가 동의)용. 동의 철회는 아직 없다
-- `PATCH /users/deleteuser` — 본문 없음. 사용자와 그 데이터(케이스 전체·진단·세션·FCM·약관)를 **전부 삭제**한다 (`UserWithdrawalService`)
+- `PATCH /users/deleteuser` — 본문 없음. 사용자와 그 데이터(케이스 전체·진단·세션·알림·FCM·약관)를 **전부 삭제**한다 (`UserWithdrawalService`)
+  - 올린 서류 파일은 DB 커밋이 끝난 뒤 저장소에서 지운다. 파일 삭제가 실패해도 탈퇴는 성공하고 경고 로그만 남는다
   - users·accident_cases·diagnosis_sessions 를 참조하는 테이블을 새로 만들면 `UserWithdrawalService` 에도 추가할 것. 빠지면 외래키 오류로 탈퇴가 실패한다
   - 탈퇴 즉시 access/refresh 토큰 모두 401. 같은 아이디·휴대폰으로 재가입 가능
 
@@ -234,7 +243,7 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 
 ## 케이스 (산재 사건)
 
-케이스 코어 13개 + 휴업급여 5개 구현 완료. 서류·지사·병원연결은 아직이다.
+케이스 코어 13개 + 휴업급여 5개 + 서류 5개 구현 완료. 지사·병원연결, 서류 삭제·상태 변경은 아직이다.
 
 상태값은 전부 `CaseEnums.kt` 한 파일에 모여 있다. 엔티티에는 `@Enumerated(STRING)` 으로
 문자열 저장되므로 컬럼 타입 변경 없이 값을 늘릴 수 있다.
@@ -268,6 +277,26 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
   - 목록에 요양기간과 `summary`(경위 앞 60자)가 들어 있어 홈 카드에 상세 재호출이 필요 없다
 - `caseNumber` 는 공단 접수번호라 **사용자가 PATCH 로 입력**한다. 자동 발급하지 않는다
 - 진단 정보(`diagnosisName`, `injuredBodyPart`, `diagnosisDate`, `diagnosisHospitalName`)와 세부 유형(`accidentDetail`)은 자유 입력. 병원 연결 기능이 생기면 병원은 그쪽으로 옮긴다
+
+## 케이스 서류 · 알림
+
+- 서류는 `multipart/form-data` 로 `file` + `documentTypeId`. **PDF · JPEG · PNG, 20MB 이하**
+  - 형식은 확장자가 아니라 파일 앞부분(시그니처)으로 판별한다. 확장자와 다르면 400. 20MB 초과는 413
+  - 파일은 서버 디스크(`recare.documents.storage-root`, 환경변수 `DOCUMENT_STORAGE_ROOT`)에 둔다.
+    운영은 named volume `documents-data` → `/var/lib/recare/documents`. 저장 경로는 응답에 내보내지 않고 다운로드 API 로만 준다
+  - 다운로드는 `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`
+  - `status`(`UPLOADED`·`PROCESSING`·`REVIEW_REQUIRED`·`APPROVED`·`REJECTED`)는 지금 항상 `UPLOADED`. 상태 변경·삭제 API 는 없다
+- 서류 종류는 DB `document_types` 12종 (`deploy/sql/20261028_seed_document_types.sql`). 앱은 `id` 대신 `code` 로 찾는다
+- 알림: 목록(최신순, page/size 1~100, `unreadCount` 포함) · 단건 읽음 · 전체 읽음. 카테고리 `CASE` · `DOC` · `PAY` · `INFO`
+  - **알림을 만드는 곳(푸시 발송·자동 알림)과 알림 설정은 아직 없다.** 지금은 목록이 항상 비어 있다
+- `TodoResponse.linkedDocumentId` 는 케이스 서류 id 지만 설정하는 입력이 없어 항상 null
+
+### 운영 DB 마이그레이션 (`deploy/sql/`)
+운영은 `ddl-auto: validate` 라 테이블·컬럼은 **배포 전에** SQL 로 넣는다. 파일명은 `YYYYMMDD_설명.sql`.
+- 넣기 전에 운영 스키마 복사본 + SQL 로 `validate` 기동을 확인한다 (DDL 0건이어야 함)
+- **한글 데이터가 든 SQL 은 반드시 `mysql --default-character-set=utf8mb4`** 로 넣거나 파일 맨 위에 `SET NAMES utf8mb4;` 를 둔다.
+  운영 컨테이너의 mysql 클라이언트 기본값이 `latin1` 이라 그냥 넣으면 글자가 깨진 채 저장된다
+- 적용 기록: `20261027_create_notifications` · `20261028_add_case_document_metadata` · `20261028_seed_document_types` (2026-10-29 적용)
 
 ## 휴업급여
 
@@ -344,6 +373,9 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - [x] CI/CD (main → VM 자동 배포)
 - [x] 케이스 코어 API (CRUD · 타임라인 · 할 일)
 - [x] 휴업급여 계산 API
-- [ ] 케이스 서류 · 지사 · 병원연결 API
+- [x] 케이스 서류 API (종류 · 목록 · 상세 · 업로드 · 다운로드)
+- [x] 알림 조회 API (목록 · 읽음 처리)
+- [ ] 알림 생성 · 푸시 발송 · 알림 설정
+- [ ] 서류 삭제 · 상태 변경 / 지사 · 병원연결 API
 - [x] JWT 서명 키 설정값 분리
 - [ ] 위 "알려진 이슈" 정리
