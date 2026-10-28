@@ -19,6 +19,7 @@ services:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      DOCUMENT_STORAGE_ROOT: /var/lib/recare/documents
       SOLAPI_SMS_ENABLED: ${SOLAPI_SMS_ENABLED:-false}
       SOLAPI_API_KEY: ${SOLAPI_API_KEY:-}
       SOLAPI_API_SECRET: ${SOLAPI_API_SECRET:-}
@@ -27,6 +28,8 @@ services:
     networks:
       - web
       - recare_default
+    volumes:
+      - documents-data:/var/lib/recare/documents
     healthcheck:
       test: ["CMD", "sh", "-c", "curl -fsS http://localhost:8080/api/v1/hospitals?size=1 || exit 1"]
       interval: 15s
@@ -39,3 +42,6 @@ networks:
     external: true
   recare_default:
     external: true
+
+volumes:
+  documents-data:
