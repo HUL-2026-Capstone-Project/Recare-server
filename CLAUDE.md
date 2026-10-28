@@ -206,7 +206,9 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
   - 서류·알림 기능이 생기기 전까지 뒤의 둘은 항상 0. 알림 기능을 만들면 `UserService.getMyStats` 를 같이 고칠 것
 
 ### 약관 · 회원 탈퇴
-- 약관 종류는 `TermsType` enum: `SERVICE`(필수) · `PRIVACY`(필수) · `MARKETING`(선택). 앱의 `constants/terms.ts` 와 맞춘다
+- 약관 종류는 `TermsType` enum: `SERVICE`(필수) · `PRIVACY`(필수) · `SENSITIVE`(민감정보) · `MARKETING`(선택). 앱의 `constants/terms.ts` 와 맞춘다
+  - `SENSITIVE` 는 지금 **선택**. 앱이 가입 요청에 보내기 시작하면 `TermsType` 의 required 를 true 로 바꾼다 (순서가 바뀌면 가입이 막힌다)
+  - 약관 본문 초안은 `docs/terms/` (앱은 `termsContent.ts` 를 그대로 사용)
   - `POST /users/terms` 는 가입 **이후** 추가 동의(새 버전 재동의, 마케팅 추가 동의)용. 동의 철회는 아직 없다
 - `PATCH /users/deleteuser` — 본문 없음. 사용자와 그 데이터(케이스 전체·진단·세션·FCM·약관)를 **전부 삭제**한다 (`UserWithdrawalService`)
   - users·accident_cases·diagnosis_sessions 를 참조하는 테이블을 새로 만들면 `UserWithdrawalService` 에도 추가할 것. 빠지면 외래키 오류로 탈퇴가 실패한다
