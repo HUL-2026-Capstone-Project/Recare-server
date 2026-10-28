@@ -5,6 +5,11 @@ spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 21MB
+
   jpa:
     database-platform: org.hibernate.dialect.MySQLDialect
     hibernate:
@@ -22,6 +27,8 @@ server:
 
 # 계정 인증 완료 전에는 비활성. 비활성 요청은 503이며 코드를 저장/출력하지 않는다.
 recare:
+  documents:
+    storage-root: ${DOCUMENT_STORAGE_ROOT:./data/documents}
   sms:
     enabled: ${SOLAPI_SMS_ENABLED:false}
     api-key: ${SOLAPI_API_KEY:}

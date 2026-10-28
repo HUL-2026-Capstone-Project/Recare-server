@@ -30,8 +30,8 @@ class UserController(
     }
 
     @Operation(
-        summary = "마이페이지 숫자 — 진행 케이스·제출 서류·받은 알림",
-        description = "없으면 null 이 아니라 0. 서류·알림은 기능이 생기기 전까지 항상 0"
+        summary = "마이페이지 숫자 — 진행 케이스·제출 서류·읽지 않은 알림",
+        description = "숫자는 없으면 null 이 아니라 0"
     )
     @GetMapping("/my/stats")
     fun getMyStats(

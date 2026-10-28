@@ -12,6 +12,7 @@ import org.springframework.security.core.AuthenticationException
 import org.springframework.validation.FieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingServletRequestParameterException
+import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
@@ -101,6 +102,11 @@ class GlobalExceptionHandler {
             HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다.", request,
             listOf(ErrorResponse.FieldError(e.parameterName, "필수 값입니다."))
         )
+
+    /** multipart 전체 요청 크기 제한 초과 */
+    @ExceptionHandler(MaxUploadSizeExceededException::class)
+    fun handleMaxUploadSize(e: MaxUploadSizeExceededException, request: HttpServletRequest) =
+        build(HttpStatus.PAYLOAD_TOO_LARGE, "파일은 최대 20MB까지 첨부할 수 있습니다.", request)
 
     /** 인증 실패 */
     @ExceptionHandler(UnauthorizedException::class)
