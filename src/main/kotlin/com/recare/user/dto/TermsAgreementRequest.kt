@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
 
 data class TermsAgreementRequest(
-    /** SERVICE(필수) · PRIVACY(필수) · MARKETING(선택) */
+    /** SERVICE(필수) · PRIVACY(필수) · SENSITIVE(민감정보, 지금은 선택 — 앱 반영 후 필수) · MARKETING(선택) */
     @field:NotNull
     val termsType: TermsType,
 
