@@ -243,7 +243,7 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 
 ## 케이스 (산재 사건)
 
-케이스 코어 13개 + 휴업급여 5개 + 서류 5개 구현 완료. 지사·병원연결, 서류 삭제·상태 변경은 아직이다.
+케이스 코어 13개 + 휴업급여 5개 + 서류 7개 구현 완료. 지사·병원연결 API는 아직이다.
 
 상태값은 전부 `CaseEnums.kt` 한 파일에 모여 있다. 엔티티에는 `@Enumerated(STRING)` 으로
 문자열 저장되므로 컬럼 타입 변경 없이 값을 늘릴 수 있다.
@@ -285,7 +285,9 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
   - 파일은 서버 디스크(`recare.documents.storage-root`, 환경변수 `DOCUMENT_STORAGE_ROOT`)에 둔다.
     운영은 named volume `documents-data` → `/var/lib/recare/documents`. 저장 경로는 응답에 내보내지 않고 다운로드 API 로만 준다
   - 다운로드는 `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`
-  - `status`(`UPLOADED`·`PROCESSING`·`REVIEW_REQUIRED`·`APPROVED`·`REJECTED`)는 지금 항상 `UPLOADED`. 상태 변경·삭제 API 는 없다
+  - `DELETE /cases/{caseId}/documents/{documentId}` — 케이스 소유자가 `UPLOADED` 또는 `REJECTED` 서류 삭제. DB 삭제 커밋 후 파일을 정리한다
+  - `PATCH /cases/{caseId}/documents/{documentId}/status` — 케이스 소유자는 `UPLOADED` 또는 `REVIEW_REQUIRED` 서류를 `PROCESSING`(검토 요청)으로 변경 가능. `APPROVED`·`REJECTED` 전환은 내부 검토 흐름 전용
+  - `status`(`UPLOADED`·`PROCESSING`·`REVIEW_REQUIRED`·`APPROVED`·`REJECTED`)는 업로드 직후 `UPLOADED`로 시작
 - 서류 종류는 DB `document_types` 12종 (`deploy/sql/20261028_seed_document_types.sql`). 앱은 `id` 대신 `code` 로 찾는다
 - 알림: 목록(최신순, page/size 1~100, `unreadCount` 포함) · 단건 읽음 · 전체 읽음. 카테고리 `CASE` · `DOC` · `PAY` · `INFO`
   - **알림을 만드는 곳(푸시 발송·자동 알림)과 알림 설정은 아직 없다.** 지금은 목록이 항상 비어 있다
@@ -373,9 +375,9 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 - [x] CI/CD (main → VM 자동 배포)
 - [x] 케이스 코어 API (CRUD · 타임라인 · 할 일)
 - [x] 휴업급여 계산 API
-- [x] 케이스 서류 API (종류 · 목록 · 상세 · 업로드 · 다운로드)
+- [x] 케이스 서류 API (종류 · 목록 · 상세 · 업로드 · 다운로드 · 삭제 · 상태 변경)
 - [x] 알림 조회 API (목록 · 읽음 처리)
 - [ ] 알림 생성 · 푸시 발송 · 알림 설정
-- [ ] 서류 삭제 · 상태 변경 / 지사 · 병원연결 API
+- [ ] 지사 · 병원연결 API
 - [x] JWT 서명 키 설정값 분리
 - [ ] 위 "알려진 이슈" 정리

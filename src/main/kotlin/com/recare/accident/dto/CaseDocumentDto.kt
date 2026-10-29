@@ -62,3 +62,7 @@ enum class AllowedDocumentMediaType(val mimeType: String, val extension: String)
     JPEG("image/jpeg", "jpg"),
     PNG("image/png", "png")
 }
+
+data class UpdateCaseDocumentStatusRequest(
+    val status: CaseDocumentStatus
+)
