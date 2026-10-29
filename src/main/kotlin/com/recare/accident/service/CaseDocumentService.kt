@@ -8,9 +8,13 @@ import com.recare.accident.dto.DocumentDownload
 import com.recare.accident.dto.DocumentTypeResponse
 import com.recare.accident.repository.CaseDocumentRepository
 import com.recare.accident.repository.DocumentTypeRepository
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile
+import java.time.LocalDateTime
 
 @Service
 @Transactional(readOnly = true)
@@ -20,6 +24,8 @@ class CaseDocumentService(
     private val documentTypeRepository: DocumentTypeRepository,
     private val documentFileStorage: DocumentStorage
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     fun getDocumentTypes(): List<DocumentTypeResponse> =
         documentTypeRepository.findAll().sortedBy { it.name }.map(DocumentTypeResponse::from)
 
@@ -79,6 +85,59 @@ class CaseDocumentService(
         }
     }
 
+    @Transactional
+    fun delete(userId: Long, caseId: Long, documentId: Long) {
+        caseAccess.owned(userId, caseId)
+        val document = caseDocumentRepository.findByIdAndAccidentCaseIdForUpdate(documentId, caseId)
+            ?: throw NoSuchElementException("케이스 서류를 찾을 수 없습니다.")
+
+        check(document.status in DELETABLE_STATUSES) {
+            "업로드 직후 또는 반려된 서류만 삭제할 수 있습니다."
+        }
+
+        val storageKey = document.storageKey
+        caseDocumentRepository.delete(document)
+        TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
+            override fun afterCommit() {
+                runCatching { documentFileStorage.delete(storageKey) }
+                    .onFailure {
+                        log.error(
+                            "서류 DB 삭제 후 파일 정리에 실패했습니다: caseId={}, documentId={}",
+                            caseId,
+                            documentId,
+                            it
+                        )
+                    }
+            }
+        })
+    }
+
+    @Transactional
+    fun updateStatus(
+        userId: Long,
+        caseId: Long,
+        documentId: Long,
+        status: CaseDocumentStatus
+    ): CaseDocumentResponse {
+        caseAccess.owned(userId, caseId)
+        val document = caseDocumentRepository.findByIdAndAccidentCaseIdForUpdate(documentId, caseId)
+            ?: throw NoSuchElementException("케이스 서류를 찾을 수 없습니다.")
+
+        check(status == CaseDocumentStatus.PROCESSING) {
+            "케이스 소유자는 검토 요청(PROCESSING) 상태로만 변경할 수 있습니다."
+        }
+        if (document.status == status.name) {
+            return CaseDocumentResponse.from(document)
+        }
+        check(document.status in OWNER_RESUBMITTABLE_STATUSES) {
+            "업로드 또는 보완 요청된 서류만 검토 요청으로 변경할 수 있습니다."
+        }
+
+        document.status = status.name
+        document.updatedAt = LocalDateTime.now()
+        return CaseDocumentResponse.from(document)
+    }
+
     fun download(userId: Long, caseId: Long, documentId: Long): DocumentDownload {
         caseAccess.owned(userId, caseId)
         val document = caseDocumentRepository.findByIdAndAccidentCaseId(documentId, caseId)
@@ -128,6 +187,14 @@ class CaseDocumentService(
 
     companion object {
         const val MAX_FILE_SIZE_BYTES = 20L * 1024 * 1024
+        private val DELETABLE_STATUSES = setOf(
+            CaseDocumentStatus.UPLOADED.name,
+            CaseDocumentStatus.REJECTED.name
+        )
+        private val OWNER_RESUBMITTABLE_STATUSES = setOf(
+            CaseDocumentStatus.UPLOADED.name,
+            CaseDocumentStatus.REVIEW_REQUIRED.name
+        )
         private val PNG_SIGNATURE = byteArrayOf(
             0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
         )
