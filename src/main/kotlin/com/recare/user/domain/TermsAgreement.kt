@@ -21,6 +21,10 @@ class TermsAgreement(
     @Column(name = "terms_version", nullable = false, length = 20)
     var termsVersion: String,
 
+    /** 약관 동의 변경 이력. 기존 행은 DB 기본값 true 로 유지한다. */
+    @Column(name = "is_agreed", nullable = false)
+    var isAgreed: Boolean = true,
+
     @Column(name = "agreed_at", nullable = false)
     val agreedAt: LocalDateTime = LocalDateTime.now()
 )

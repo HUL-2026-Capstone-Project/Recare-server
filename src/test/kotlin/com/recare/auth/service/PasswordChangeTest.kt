@@ -6,6 +6,7 @@ import com.recare.auth.repository.UserSessionRepository
 import com.recare.auth.repository.VerificationCodeRepository
 import com.recare.user.domain.User
 import com.recare.user.repository.TermsAgreementRepository
+import com.recare.user.repository.UserNotificationSettingsRepository
 import com.recare.user.repository.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -26,7 +27,8 @@ class PasswordChangeTest {
         val service = AuthService(
             userRepository, mock(UserSessionRepository::class.java), encoder,
             mock(JwtTokenProvider::class.java), mock(VerificationCodeRepository::class.java),
-            mock(SmsVerificationService::class.java), mock(TermsAgreementRepository::class.java)
+            mock(SmsVerificationService::class.java), mock(TermsAgreementRepository::class.java),
+            mock(UserNotificationSettingsRepository::class.java)
         )
 
         // GlobalExceptionHandler 가 IllegalArgumentException 을 400 으로 바꾼다

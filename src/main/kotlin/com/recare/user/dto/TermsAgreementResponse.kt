@@ -7,6 +7,7 @@ data class TermsAgreementResponse(
     val id: Long,
     val termsType: String,
     val termsVersion: String,
+    val agreed: Boolean,
     val agreedAt: LocalDateTime
 ) {
     companion object {
@@ -15,6 +16,7 @@ data class TermsAgreementResponse(
                 id = termsAgreement.id,
                 termsType = termsAgreement.termsType,
                 termsVersion = termsAgreement.termsVersion,
+                agreed = termsAgreement.isAgreed,
                 agreedAt = termsAgreement.agreedAt
             )
         }
