@@ -49,6 +49,7 @@ class UserWithdrawalService(
             "delete from DiagnosisSession s where s.user.id = :userId",
             // 계정 부속
             "delete from Notification n where n.user.id = :userId",
+            "delete from UserNotificationSettings s where s.user.id = :userId",
             "delete from PushToken p where p.user.id = :userId",
             "delete from TermsAgreement t where t.user.id = :userId",
             "delete from UserSession s where s.userId = :userId",

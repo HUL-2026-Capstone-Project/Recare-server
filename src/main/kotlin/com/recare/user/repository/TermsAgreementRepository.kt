@@ -7,5 +7,7 @@ interface TermsAgreementRepository : JpaRepository<TermsAgreement, Long> {
 
     fun findAllByUserId(userId: Long): List<TermsAgreement>
 
+    fun findFirstByUserIdAndTermsTypeOrderByAgreedAtDescIdDesc(userId: Long, termsType: String): TermsAgreement?
+
     fun deleteAllByUserId(userId: Long)
 }

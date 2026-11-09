@@ -2,12 +2,15 @@ package com.recare.user.controller
 
 import com.recare.auth.security.CustomUserDetails
 import com.recare.user.dto.FcmTokenRequest
+import com.recare.user.dto.NotificationSettingsRequest
+import com.recare.user.dto.NotificationSettingsResponse
 import com.recare.user.dto.TermsAgreementRequest
 import com.recare.user.dto.TermsAgreementResponse
 import com.recare.user.dto.MyStatsResponse
 import com.recare.user.dto.UserResponse
 import com.recare.user.dto.UserUpdateRequest
 import com.recare.user.service.UserService
+import com.recare.user.service.NotificationSettingsService
 import jakarta.validation.Valid
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import io.swagger.v3.oas.annotations.Operation
@@ -18,8 +21,22 @@ import org.springframework.web.bind.annotation.*
 @RestController
 @RequestMapping("/api/v1/users")
 class UserController(
-    private val userService: UserService
+    private val userService: UserService,
+    private val notificationSettingsService: NotificationSettingsService
 ) {
+
+    @Operation(summary = "알림 설정 조회")
+    @GetMapping("/notification-settings")
+    fun getNotificationSettings(
+        @AuthenticationPrincipal userDetails: CustomUserDetails
+    ): NotificationSettingsResponse = notificationSettingsService.getSettings(userDetails.user.id)
+
+    @Operation(summary = "알림 설정 변경", description = "요청에 포함한 항목만 변경합니다. 마케팅은 약관 동의 이력과 함께 처리합니다.")
+    @PatchMapping("/notification-settings")
+    fun updateNotificationSettings(
+        @AuthenticationPrincipal userDetails: CustomUserDetails,
+        @RequestBody request: NotificationSettingsRequest
+    ): NotificationSettingsResponse = notificationSettingsService.updateSettings(userDetails.user.id, request)
 
     @Operation(summary = "내 정보 조회")
     @GetMapping("/my")

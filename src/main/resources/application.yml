@@ -29,6 +29,8 @@ server:
 recare:
   documents:
     storage-root: ${DOCUMENT_STORAGE_ROOT:./data/documents}
+  terms:
+    marketing-version: ${MARKETING_TERMS_VERSION:1.0}
   sms:
     enabled: ${SOLAPI_SMS_ENABLED:false}
     api-key: ${SOLAPI_API_KEY:}

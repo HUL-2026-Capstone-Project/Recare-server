@@ -8,6 +8,7 @@ import com.recare.auth.repository.UserSessionRepository
 import com.recare.auth.repository.VerificationCodeRepository
 import com.recare.auth.sms.*
 import com.recare.user.repository.TermsAgreementRepository
+import com.recare.user.repository.UserNotificationSettingsRepository
 import com.recare.user.repository.UserRepository
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -51,7 +52,7 @@ class AuthServiceSmsTest {
         mock(UserRepository::class.java), mock(UserSessionRepository::class.java),
         mock(PasswordEncoder::class.java), mock(JwtTokenProvider::class.java), repository,
         SmsVerificationService(repository, sender, transactionManager, clock),
-        mock(TermsAgreementRepository::class.java)
+        mock(TermsAgreementRepository::class.java), mock(UserNotificationSettingsRepository::class.java)
     )
 
     @Test

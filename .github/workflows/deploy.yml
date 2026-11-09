@@ -10,6 +10,7 @@
 #                    미설정 시 운영 앱이 기동되지 않는다
 # 선택 Secrets (SMS 기본 비활성):
 #   SOLAPI_SMS_ENABLED / SOLAPI_API_KEY / SOLAPI_API_SECRET / SOLAPI_SENDER_NUMBER
+# 선택 Repository Variable: MARKETING_TERMS_VERSION (기본 1.0)
 #
 # 이 VM 에는 다른 팀 서비스(api.hwangs.site)가 함께 떠 있다.
 # compose 프로젝트명을 반드시 명시하고 --remove-orphans 는 쓰지 않는다.
@@ -96,6 +97,7 @@ jobs:
           SOLAPI_API_KEY: ${{ secrets.SOLAPI_API_KEY }}
           SOLAPI_API_SECRET: ${{ secrets.SOLAPI_API_SECRET }}
           SOLAPI_SENDER_NUMBER: ${{ secrets.SOLAPI_SENDER_NUMBER }}
+          MARKETING_TERMS_VERSION: ${{ vars.MARKETING_TERMS_VERSION }}
         run: |
           # Secret을 셸 소스에 직접 치환하지 않고 환경변수에서 파일로 전달한다.
           trap 'rm -f "$RUNNER_TEMP/recare-deploy.env"' EXIT
