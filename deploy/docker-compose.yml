@@ -24,6 +24,7 @@ services:
       SOLAPI_API_KEY: ${SOLAPI_API_KEY:-}
       SOLAPI_API_SECRET: ${SOLAPI_API_SECRET:-}
       SOLAPI_SENDER_NUMBER: ${SOLAPI_SENDER_NUMBER:-}
+      MARKETING_TERMS_VERSION: ${MARKETING_TERMS_VERSION:-1.0}
       TZ: Asia/Seoul
     networks:
       - web
