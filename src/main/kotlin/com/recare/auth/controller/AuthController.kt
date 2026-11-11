@@ -26,7 +26,7 @@ class AuthController(
     fun checkLoginId(@RequestParam loginId: String): LoginIdAvailabilityResponse =
         authService.checkLoginIdAvailability(loginId)
 
-    @Operation(summary = "회원가입 (휴대폰 인증 선행 필요)")
+    @Operation(summary = "회원가입 (휴대폰 인증 불필요)")
     @SecurityRequirements
     @PostMapping("/signup")
     fun signUp(@Valid @RequestBody request: SignUpRequest): AuthResponse =

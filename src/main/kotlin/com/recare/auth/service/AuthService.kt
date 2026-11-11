@@ -61,8 +61,8 @@ class AuthService(
             throw IllegalArgumentException("필수 약관에 동의해주세요: ${missing.joinToString { it.title }}")
         }
 
+        // 문자 인증은 쓰지 않기로 해서 가입 때 인증 기록을 확인하지 않는다. 대신 isVerified=false 로 남긴다
         val phone = PhoneNumber.normalize(request.phone)
-        requireVerified(phone, VerificationType.PHONE, VerificationPurpose.SIGNUP)
 
         val user = User(
             loginId = request.loginId,
@@ -74,7 +74,7 @@ class AuthService(
             email = request.email,
             passwordHash = passwordEncoder.encode(request.password)!!,
             address = request.address,
-            isVerified = true
+            isVerified = false
         )
 
         val savedUser = userRepository.save(user)
@@ -269,17 +269,6 @@ class AuthService(
 
         found.isVerified = true
         return found
-    }
-
-    /** 이미 인증을 마친 건이 있는지 확인한다 (가입 직전 검사). */
-    private fun requireVerified(target: String, type: VerificationType, purpose: VerificationPurpose) {
-        val found = verificationCodeRepository
-            .findTopByTargetAndTypeAndPurposeOrderByCreatedAtDesc(target, type, purpose)
-            ?: throw IllegalArgumentException("휴대폰 인증이 필요합니다.")
-
-        if (!found.isVerified) {
-            throw IllegalArgumentException("휴대폰 인증이 완료되지 않았습니다.")
-        }
     }
 
     private fun toFindIdResponse(users: List<User>) = FindIdResponse(
