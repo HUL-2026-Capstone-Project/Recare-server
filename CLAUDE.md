@@ -205,9 +205,11 @@ CORS 가 꺼진 것과 같아 브라우저 요청이 전부 막힌다.
 
 ### 회원가입 흐름
 1. `GET /auth/check-id?loginId=` 로 아이디 중복 확인
-2. `POST /auth/verify/send` (purpose=SIGNUP) → `POST /auth/verify/check` 로 휴대폰 인증
-3. `POST /auth/signup` — `name, loginId, password, residentFront(6자리), residentGenderDigit(1자리), carrier, phone, address, email?, termsAgreements`
-   - `termsAgreements: [{termsType, termsVersion}]` — 필수 약관(`SERVICE`, `PRIVACY`)이 빠지면 400. 가입과 같은 트랜잭션에 저장된다
+2. `POST /auth/signup` — 휴대폰 인증 없이 가입한다. 사용자는 `isVerified=false` 로 저장된다
+   - 문자 인증을 쓰지 않기로 해서(2026-11-11) 가입 때 인증 기록을 확인하지 않는다. 기존 가입자의 값은 그대로다
+   - 아이디 찾기·비밀번호 재설정은 앱에서 진입점을 숨겼다. 서버 엔드포인트는 그대로 둔다
+   - 요청 본문: `name, loginId, password, residentFront(6자리), residentGenderDigit(1자리), carrier, phone, address, email?, termsAgreements`
+     - `termsAgreements: [{termsType, termsVersion}]` — 필수 약관(`SERVICE`, `PRIVACY`)이 빠지면 400. 가입과 같은 트랜잭션에 저장된다
 
 ### 마이페이지 숫자
 - `GET /users/my/stats` — `activeCaseCount`(종결 아닌 케이스) · `submittedDocumentCount`(올린 서류 수) · `notificationCount`(**안 읽은** 알림 수). **없으면 0, null 없음**

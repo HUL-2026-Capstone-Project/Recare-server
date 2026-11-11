@@ -29,8 +29,7 @@ class OpenApiConfig {
 
                     ### 회원가입 순서
                     1. `GET /auth/check-id` — 아이디 중복 확인
-                    2. `POST /auth/verify/send` (purpose=SIGNUP) → `POST /auth/verify/check`
-                    3. `POST /auth/signup`
+                    2. `POST /auth/signup` — 휴대폰 인증 없이 가입하며, 사용자는 미인증(`isVerified=false`)으로 저장됩니다
 
                     휴대폰 인증번호는 SOLAPI로 발송합니다. 이메일 발송은 아직 mock 이며,
                     이메일 인증번호는 서버 로그에 출력됩니다.
